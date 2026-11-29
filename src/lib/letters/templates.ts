@@ -219,9 +219,6 @@ Unless ${amountWithheld} is received within five (5) business days of the date o
 4. Statutory interest
 5. Any other remedies available under Connecticut law
 
-NO FURTHER CORRESPONDENCE
-After the five-day period, I will not write again. The next document you receive from this matter will be a summons.
-
 If you intend to settle, payment must be made out to ${data.tenantName} and sent to:
 ${data.tenantAddress}
 

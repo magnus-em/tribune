@@ -95,6 +95,19 @@ describe('Letter Templates', () => {
       }
     });
 
+    test('Letter 3 states only an intent to file, never that a summons will follow', () => {
+      // The tenant signs this letter and Tribune does not file. The letter may say
+      // the tenant intends to file; it must not promise what happens next.
+      for (const data of [mockLetterData, { ...mockLetterData, landlordResponded: true }]) {
+        const letter = generateLetter3(data, firstLetterDate, secondLetterDate);
+        expect(letter).toContain('I intend to file in Connecticut Small Claims Court');
+        expect(letter).not.toMatch(/summons/i);
+        expect(letter).not.toMatch(/will not write again/i);
+        expect(letter).not.toMatch(/no further correspondence/i);
+        expect(letter).not.toMatch(/next document you receive/i);
+      }
+    });
+
     test('only Letter 3 is styled as the final notice', () => {
       expect(generateLetter1(mockLetterData)).not.toMatch(/final notice/i);
       expect(generateLetter2(mockLetterData, firstLetterDate)).not.toMatch(/final notice/i);

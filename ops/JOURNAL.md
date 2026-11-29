@@ -3,6 +3,22 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-11-29 — build — Letter 3 "summons" line removed (test-ok, backend down)
+- Did: `/api/health` 503 (day 30); CI on `main` green; no open PRs. Now had no
+  items left, so took the Letter 3 item from Next. Classified it `test-ok` under
+  LOOP.md's definition: it changes an existing letter string, a unit test proves
+  it, and it adds no screens or flows. Removed the "NO FURTHER CORRESPONDENCE"
+  section from `generateLetter3()`. Wording choice: removed rather than reworded.
+  The letter already says "I intend to file in Connecticut Small Claims Court",
+  and the paragraph added nothing a tenant who might not file can stand behind.
+  1 new test. The case-page summary for Letter 3 didn't quote the line, so it
+  didn't change.
+- Learned: `ops/legal-packet.md` still shows the old line in its sample letter.
+  Left it alone because it's a parked record dated 10-28.
+- Next: Review tick: confirm the `test-ok` classification. Legal change for the
+  digest: Letter 3 text. Remaining Next items need the backend or a migration,
+  except doc drift and the `next lint` migration (neither is static-ok/test-ok).
+
 ## 2026-11-28 — build — Now #2: case-page letter summary (test-ok, backend down)
 - Did: `/api/health` 503 (day 29); CI on `main` green; no open PRs. Took BACKLOG
   Now #2 under the one-`test-ok`-PR-a-day rule. Replaced `tenantLetterTactics()`

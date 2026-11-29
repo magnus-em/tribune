@@ -102,12 +102,6 @@ one PR a day.
   `statutory_deadline` (after Now #1, which fixes the letter without a migration).
   Needs an additive migration — blocked: cloud ticks can't apply migrations. Write
   it, and an interactive session applies it.
-- ⚖️ Letter 3 says "I will not write again. The next document you receive from this
-  matter will be a summons." The tenant signs that. It holds only if the tenant
-  actually files, and Tribune doesn't file. #4 removed the "no further demand"
-  wording from Letters 2 and 3, but this line stayed. Decide whether to soften it to
-  the letter's own "I intend to file". Flag the wording choice in the PR. No
-  verified text covers it.
 - Weekly metrics — blocked: read-only role (SETUP Part B).
 - Staging + Playwright E2E — blocked: staging project (SETUP Part B).
 
@@ -123,6 +117,14 @@ one PR a day.
 
 ## Done
 
+- 2026-11-29 — ⚖️ Letter 3 (taken as `test-ok`: an existing letter string,
+  proven by unit tests): removed the "NO FURTHER CORRESPONDENCE" section ("I
+  will not write again. The next document you receive from this matter will be a
+  summons."). The tenant signs the letter and Tribune doesn't file, so it was a
+  promise the letter can't back. The letter keeps its own "I intend to file in
+  Connecticut Small Claims Court". New test bans "summons", "will not write
+  again", "no further correspondence", and "next document you receive" in
+  Letter 3.
 - 2026-11-28 — ⚖️ Now #2 (`test-ok`): the case page's letter bullets
   ("Tribune's play") are replaced by "What this letter says", from new
   `src/lib/letters/tenant-summary.ts`. Each bullet carries the exact template

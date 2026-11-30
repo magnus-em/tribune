@@ -43,7 +43,8 @@ import { formatCents } from "@/lib/utils/case";
 export interface SidebarTenantCase {
   id: string;
   status: string;
-  statutory_deadline: string | null;
+  /** From `sidebarDeadlineBadge()`, never the raw stored `statutory_deadline`. */
+  deadline_badge: { text: string; urgent: boolean } | null;
   amount_withheld_cents: number | null;
   contingency_pct: number;
 }
@@ -63,16 +64,6 @@ function statusDot(status: string): string {
   }
 }
 
-function deadlineLabel(dateStr: string): { text: string; urgent: boolean } {
-  const days = Math.ceil(
-    (new Date(dateStr).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-  );
-  if (days < 0) return { text: "Deadline passed", urgent: true };
-  if (days === 0) return { text: "Deadline today", urgent: true };
-  if (days <= 7) return { text: `${days}d until deadline`, urgent: true };
-  return { text: `${days}d until deadline`, urgent: false };
-}
-
 // ─── Mini case card ────────────────────────────────────────────────────────────
 
 function TenantCaseCard({ c }: { c: SidebarTenantCase }) {
@@ -81,7 +72,7 @@ function TenantCaseCard({ c }: { c: SidebarTenantCase }) {
     c.amount_withheld_cents && c.amount_withheld_cents > 0
       ? Math.round(c.amount_withheld_cents * (1 - c.contingency_pct / 100))
       : null;
-  const deadline = c.statutory_deadline ? deadlineLabel(c.statutory_deadline) : null;
+  const deadline = c.deadline_badge;
 
   return (
     <Link

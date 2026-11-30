@@ -7,6 +7,12 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { format } from "date-fns";
+import {
+  forwardingNoticeAnswer,
+  sidebarDeadlineBadge,
+  tenantDeadlineDisplay,
+} from "@/lib/letters/deadline";
 import s from "./dashboard.module.css";
 
 
@@ -18,18 +24,44 @@ async function SidebarData({ userId, email }: { userId: string; email: string })
     supabase.from("profiles").select("is_admin").eq("id", userId).single(),
     supabase
       .from("cases")
-      .select("id, status, statutory_deadline, amount_withheld_cents, contingency_pct")
+      .select("id, status, move_out_date, statutory_deadline, amount_withheld_cents, contingency_pct")
       .eq("tenant_id", userId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
   ]);
 
+  // The deadline line uses the same date as the case page and the letters
+  // (the tenant's forwarding-notice answer), not the stored move-out + 21.
+  let sidebarCase: SidebarTenantCase | null = null;
+  if (tenantCase) {
+    const { data: messages } = await supabase
+      .from("case_messages")
+      .select("message_type, dispatch_metadata, created_at")
+      .eq("case_id", tenantCase.id)
+      .eq("is_admin_only", false)
+      .eq("message_type", "system");
+    const { move_out_date, statutory_deadline, ...rest } = tenantCase;
+    sidebarCase = {
+      ...rest,
+      deadline_badge:
+        move_out_date && statutory_deadline
+          ? sidebarDeadlineBadge(
+              tenantDeadlineDisplay(
+                { move_out_date, statutory_deadline },
+                forwardingNoticeAnswer(messages ?? [])
+              ),
+              format(new Date(), "yyyy-MM-dd")
+            )
+          : null,
+    };
+  }
+
   return (
     <AppSidebar
       email={email}
       isAdmin={profile?.is_admin ?? false}
-      tenantCase={tenantCase as SidebarTenantCase | null}
+      tenantCase={sidebarCase}
     />
   );
 }

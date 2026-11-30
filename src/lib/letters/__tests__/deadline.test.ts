@@ -11,6 +11,9 @@ import {
   letterSentDeadlineTitle,
   DEADLINE_RULE_SUMMARY,
   intakeDeadlineNotice,
+  sidebarDeadlineBadge,
+  caseListDeadlineCell,
+  forwardingNoticeAnswersByCase,
 } from "@/lib/letters/deadline";
 import { computeDepositDeadline } from "@/lib/deadline-calculator";
 
@@ -383,5 +386,110 @@ describe("intakeDeadlineNotice (Now #1e)", () => {
 
   it("invalid move-out date → null", () => {
     expect(intakeDeadlineNotice("not-a-date", "2026-06-10")).toBeNull();
+  });
+});
+
+describe("sidebarDeadlineBadge (dashboard sidebar)", () => {
+  const row = { move_out_date: "2026-06-01", statutory_deadline: "2026-06-22" };
+  const unknown = tenantDeadlineDisplay(row, null);
+  // Notice 6/15 → exact deadline 6/30.
+  const exact = tenantDeadlineDisplay(row, { answer: "date", notice_date: "2026-06-15" });
+
+  it("BACKLOG case: late forwarding notice, stored date passed → not 'Deadline passed'", () => {
+    expect(sidebarDeadlineBadge(exact, "2026-06-25")).toEqual({
+      text: "5d until deadline",
+      urgent: true,
+    });
+  });
+
+  it("no notice date: never says passed once the earliest date is behind", () => {
+    const b = sidebarDeadlineBadge(unknown, "2026-07-10");
+    expect(b.text).not.toMatch(/passed/i);
+    expect(b).toEqual({ text: "Earliest possible deadline: Jun 22, 2026", urgent: false });
+  });
+
+  it("no notice date: counts down to the earliest possible deadline by that name", () => {
+    expect(sidebarDeadlineBadge(unknown, "2026-06-01")).toEqual({
+      text: "21d until earliest possible deadline",
+      urgent: false,
+    });
+    expect(sidebarDeadlineBadge(unknown, "2026-06-20")).toEqual({
+      text: "2d until earliest possible deadline",
+      urgent: true,
+    });
+    expect(sidebarDeadlineBadge(unknown, "2026-06-22")).toEqual({
+      text: "Earliest possible deadline today",
+      urgent: true,
+    });
+  });
+
+  it("no unqualified 'deadline' wording without a notice date", () => {
+    for (const today of ["2026-06-01", "2026-06-20", "2026-06-22", "2026-07-10"]) {
+      expect(sidebarDeadlineBadge(unknown, today).text).toMatch(/earliest possible deadline/i);
+    }
+  });
+
+  it("exact deadline: today, passed, and the 7-day urgency line", () => {
+    expect(sidebarDeadlineBadge(exact, "2026-06-30")).toEqual({ text: "Deadline today", urgent: true });
+    expect(sidebarDeadlineBadge(exact, "2026-07-01")).toEqual({ text: "Deadline passed", urgent: true });
+    expect(sidebarDeadlineBadge(exact, "2026-06-23")).toEqual({ text: "7d until deadline", urgent: true });
+    expect(sidebarDeadlineBadge(exact, "2026-06-22")).toEqual({ text: "8d until deadline", urgent: false });
+  });
+
+  it("compares calendar dates across a DST change without drift", () => {
+    const d = tenantDeadlineDisplay(
+      { move_out_date: "2026-10-20", statutory_deadline: "2026-11-10" },
+      { answer: "date", notice_date: "2026-10-21" }
+    );
+    expect(sidebarDeadlineBadge(d, "2026-10-31")).toEqual({ text: "10d until deadline", urgent: false });
+  });
+});
+
+describe("caseListDeadlineCell (dashboard multi-case list)", () => {
+  const row = { move_out_date: "2026-06-01", statutory_deadline: "2026-06-22" };
+  const unknown = tenantDeadlineDisplay(row, null);
+  const exact = tenantDeadlineDisplay(row, { answer: "date", notice_date: "2026-06-15" });
+
+  it("no notice date: labeled earliest possible, never overdue", () => {
+    expect(caseListDeadlineCell(unknown, "2026-08-01", false)).toEqual({
+      label: "Earliest possible deadline",
+      date_text: "Jun 22, 2026",
+      overdue: false,
+    });
+  });
+
+  it("late notice: shows the later date; not overdue before it", () => {
+    expect(caseListDeadlineCell(exact, "2026-06-25", false)).toEqual({
+      label: "Deadline",
+      date_text: "Jun 30, 2026",
+      overdue: false,
+    });
+    expect(caseListDeadlineCell(exact, "2026-06-30", false).overdue).toBe(false);
+  });
+
+  it("exact deadline passed: overdue only while the case is open", () => {
+    expect(caseListDeadlineCell(exact, "2026-07-01", false).overdue).toBe(true);
+    expect(caseListDeadlineCell(exact, "2026-07-01", true).overdue).toBe(false);
+  });
+});
+
+describe("forwardingNoticeAnswersByCase", () => {
+  const meta = (answer: string, notice_date: string | null) => ({
+    attestation: FORWARDING_NOTICE_ATTESTATION_KIND,
+    answer,
+    notice_date,
+    answered_at: "2026-06-20T00:00:00Z",
+  });
+
+  it("keeps each case's latest answer separate", () => {
+    const m = forwardingNoticeAnswersByCase([
+      { case_id: "a", message_type: "system", dispatch_metadata: meta("date", "2026-06-15"), created_at: "2026-06-20T00:00:00Z" },
+      { case_id: "b", message_type: "system", dispatch_metadata: meta("unknown", null), created_at: "2026-06-20T00:00:00Z" },
+      { case_id: "a", message_type: "system", dispatch_metadata: meta("date", "2026-06-10"), created_at: "2026-06-21T00:00:00Z" },
+      { case_id: "c", message_type: "system", dispatch_metadata: null, created_at: "2026-06-21T00:00:00Z" },
+    ] as Parameters<typeof forwardingNoticeAnswersByCase>[0]);
+    expect(m.get("a")).toEqual({ answer: "date", notice_date: "2026-06-10" });
+    expect(m.get("b")).toEqual({ answer: "unknown", notice_date: null });
+    expect(m.has("c")).toBe(false);
   });
 });

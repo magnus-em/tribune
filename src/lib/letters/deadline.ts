@@ -255,6 +255,80 @@ export function letterSentDeadlineTitle(d: TenantDeadlineDisplay, today: string)
   return `Tribune sent your letter. ${plural(-days)} left before the deadline`;
 }
 
+// ── Dashboard list and sidebar ───────────────────────────────────────────────
+
+/** Whole days from `today` to `date` (both yyyy-MM-dd); negative once passed. */
+function daysUntil(date: string, today: string): number {
+  return Math.round(
+    (parseDateOnly(date).getTime() - parseDateOnly(today).getTime()) / 86_400_000
+  );
+}
+
+/**
+ * The short deadline line on the sidebar case card. `today` is yyyy-MM-dd.
+ * Counts down to an exact deadline as before. With only an earliest-possible
+ * date it counts down to that date under that name, and once that date is
+ * before today it says nothing has passed: the real deadline may be later.
+ */
+export function sidebarDeadlineBadge(
+  d: TenantDeadlineDisplay,
+  today: string
+): { text: string; urgent: boolean } {
+  const days = daysUntil(d.date, today);
+  if (d.exact) {
+    if (days < 0) return { text: "Deadline passed", urgent: true };
+    if (days === 0) return { text: "Deadline today", urgent: true };
+    return { text: `${days}d until deadline`, urgent: days <= 7 };
+  }
+  if (days < 0) {
+    return {
+      text: `Earliest possible deadline: ${format(parseDateOnly(d.date), "MMM d, yyyy")}`,
+      urgent: false,
+    };
+  }
+  if (days === 0) return { text: "Earliest possible deadline today", urgent: true };
+  return { text: `${days}d until earliest possible deadline`, urgent: days <= 7 };
+}
+
+/**
+ * The deadline cell on the dashboard's multi-case list. `overdue` (the red
+ * styling) is set only for an exact deadline that has passed on an open case.
+ */
+export function caseListDeadlineCell(
+  d: TenantDeadlineDisplay,
+  today: string,
+  terminal: boolean
+): { label: string; date_text: string; overdue: boolean } {
+  return {
+    label: d.exact ? "Deadline" : "Earliest possible deadline",
+    date_text: format(parseDateOnly(d.date), "MMM d, yyyy"),
+    overdue: d.exact && today > d.date && !terminal,
+  };
+}
+
+/**
+ * `forwardingNoticeAnswer()` per case, for screens that load several cases'
+ * messages in one query. Cases with no answer on record are absent.
+ */
+export function forwardingNoticeAnswersByCase(
+  messages: (Pick<CaseMessage, "message_type" | "dispatch_metadata" | "created_at"> & {
+    case_id: string;
+  })[]
+): Map<string, ForwardingNoticeAnswer> {
+  const grouped = new Map<string, typeof messages>();
+  for (const m of messages) {
+    const list = grouped.get(m.case_id);
+    if (list) list.push(m);
+    else grouped.set(m.case_id, [m]);
+  }
+  const out = new Map<string, ForwardingNoticeAnswer>();
+  for (const [caseId, list] of grouped) {
+    const answer = forwardingNoticeAnswer(list);
+    if (answer) out.set(caseId, answer);
+  }
+  return out;
+}
+
 // ── Intake review step ───────────────────────────────────────────────────────
 
 export type IntakeDeadlineNotice = {

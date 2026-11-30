@@ -3,6 +3,24 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-11-30 — build — dashboard list + sidebar deadline labels (test-ok, backend down)
+- Did: `/api/health` 503 (day 30); no open PRs. Took BACKLOG Now #1 under the
+  one-`test-ok`-PR-a-day rule (#53 was 11-29; #54 was the review). The sidebar
+  card and the multi-case list now derive the deadline from the tenant's
+  forwarding-notice answer via `tenantDeadlineDisplay()`, through three new pure
+  helpers in `src/lib/letters/deadline.ts`, with 13 new tests (624 total pass).
+  The layout and dashboard page each make one extra RLS-scoped read of the
+  case's tenant-visible system messages (the same rows the case page reads).
+  Without a notice date the sidebar never says "passed": it counts down to the
+  earliest possible deadline, then shows that date by name.
+- Learned: the old sidebar math used `new Date(dateStr)` (UTC midnight) against
+  `Date.now()`, so it could be a day off in New York; the new helper compares
+  calendar dates. Not browser-verified: dashboard pages need a sign-in, and the
+  backend is down.
+- Next: Now has no code items the loop may build while the backend is down.
+  Build ticks end early until it's restored or the review queues something.
+  Legal change for the digest: dashboard list + sidebar deadline labels.
+
 ## 2026-11-30 — review — week of 11-23: seven test-ok deadline/letter fixes shipped; backend still down
 - Did: Health: `/api/health` 503 (day 30); CI on `main` green on every run; no
   open PRs to merge. Public pages (/, /guides, the calculator, /moved-out) return

@@ -1,10 +1,16 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { format, differenceInDays } from "date-fns";
+import { format } from "date-fns";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { type Case, STATUS_LABELS } from "@/lib/types/database";
-import { formatCents, parseDateOnly } from "@/lib/utils/case";
+import { formatCents } from "@/lib/utils/case";
+import {
+  caseListDeadlineCell,
+  forwardingNoticeAnswersByCase,
+  tenantDeadlineDisplay,
+  type ForwardingNoticeAnswer,
+} from "@/lib/letters/deadline";
 import { LegalDisclaimer } from "@/components/legal-disclaimer";
 import { CONTINGENCY_PCT, REVIEW_SLA } from "@/lib/constants";
 import { ArrowRight, PlusCircle, CheckCircle2 } from "lucide-react";
@@ -37,7 +43,14 @@ function statusDescription(status: string): { label: string; action: string | nu
 
 // ─── Multi-case list (fallback for the rare tenant with >1 case) ──────────────
 
-function MultiCaseView({ cases }: { cases: Case[] }) {
+function MultiCaseView({
+  cases,
+  notices,
+}: {
+  cases: Case[];
+  notices: Map<string, ForwardingNoticeAnswer>;
+}) {
+  const todayIso = format(new Date(), "yyyy-MM-dd");
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between">
@@ -52,11 +65,14 @@ function MultiCaseView({ cases }: { cases: Case[] }) {
 
       <div className="space-y-2">
         {cases.map((c) => {
-          const deadline = parseDateOnly(c.statutory_deadline);
-          const daysUntilDeadline = differenceInDays(deadline, new Date());
-          const isOverdue =
-            daysUntilDeadline < 0 && !["resolved", "closed"].includes(c.status);
           const isTerminal = c.status === "resolved" || c.status === "closed";
+          // Same date as the case page and the letters, not the stored move-out + 21.
+          const deadline = caseListDeadlineCell(
+            tenantDeadlineDisplay(c, notices.get(c.id) ?? null),
+            todayIso,
+            isTerminal
+          );
+          const isOverdue = deadline.overdue;
 
           const originalReturnedCents = c.deposit_amount_cents - c.amount_withheld_cents;
           const displayCents = isTerminal
@@ -92,9 +108,9 @@ function MultiCaseView({ cases }: { cases: Case[] }) {
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className={s.metaCellLabel}>Deadline</p>
+                  <p className={s.metaCellLabel}>{deadline.label}</p>
                   <p className={`${s.deadlineValue} ${isOverdue ? s.deadlineUrgent : ""}`}>
-                    {format(deadline, "MMM d, yyyy")}
+                    {deadline.date_text}
                   </p>
                 </div>
               </div>
@@ -149,5 +165,14 @@ export default async function DashboardPage() {
     );
   }
 
-  return <MultiCaseView cases={list} />;
+  // The tenant's forwarding-notice answers, so each row shows the same
+  // deadline as its case page.
+  const { data: messages } = await supabase
+    .from("case_messages")
+    .select("case_id, message_type, dispatch_metadata, created_at")
+    .in("case_id", list.map((c) => c.id))
+    .eq("is_admin_only", false)
+    .eq("message_type", "system");
+
+  return <MultiCaseView cases={list} notices={forwardingNoticeAnswersByCase(messages ?? [])} />;
 }

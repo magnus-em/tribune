@@ -29,22 +29,11 @@ between today and the first paid recovery:
   notifications don't send.
 - 🔴 Magnus posts `ops/outreach/posts.md`, after the two items above (see digest).
 
-The letters and the case page now state the deadline from the tenant's
-forwarding-notice answer (#47–#53). One tenant-facing gap is left:
+Every tenant-facing screen now states the deadline from the tenant's
+forwarding-notice answer (#47–#53, plus the dashboard list and sidebar on
+11-30). No `test-ok` or `static-ok` code items are left:
 
-1. ⚖️ `test-ok` **Dashboard list and sidebar still show the stored date as "the
-   deadline".** `src/app/dashboard/page.tsx` (multi-case list: "Deadline" +
-   overdue styling) and `src/components/app-sidebar.tsx` (`deadlineLabel()`:
-   "Deadline passed" / "Nd until deadline") read the raw `statutory_deadline`
-   (move-out + 21). For a tenant whose landlord got the forwarding address late,
-   the case page says "Earliest possible deadline" while the list and sidebar say
-   "Deadline passed". Fix: use `tenantDeadlineDisplay()` from
-   `src/lib/letters/deadline.ts` (needs the forwarding-notice answer from the
-   case's messages; if loading it in the list is too heavy, label the stored date
-   "Earliest possible deadline" and drop "passed" unless exact). Compare
-   yyyy-MM-dd strings, not `new Date()`. Tests for both components' labels. Admin
-   views (`exceptions.ts`, admin pages) are internal and may keep the stored date.
-2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
@@ -101,6 +90,17 @@ forwarding-notice answer (#47–#53). One tenant-facing gap is left:
   classification (🔴 if it needs a paid API)
 
 ## Done
+
+- 2026-11-30 — ⚖️ `test-ok` Dashboard multi-case list and sidebar case card use
+  `tenantDeadlineDisplay()` (the tenant's forwarding-notice answer), not the
+  stored move-out + 21. New pure helpers in `src/lib/letters/deadline.ts`:
+  `sidebarDeadlineBadge()` (exact: "Nd until deadline" / "Deadline today" /
+  "Deadline passed"; no notice date: "Nd until earliest possible deadline", and
+  once that date is behind, "Earliest possible deadline: <date>", never
+  "passed"), `caseListDeadlineCell()` (label "Deadline" or "Earliest possible
+  deadline"; red overdue styling only for an exact, passed deadline on an open
+  case), and `forwardingNoticeAnswersByCase()`. Dates compared as yyyy-MM-dd.
+  Admin views keep the stored date.
 
 - 2026-11-23 → 11-29 — Now #1a–e and Now #2 (#47–#52), see entries below.
 

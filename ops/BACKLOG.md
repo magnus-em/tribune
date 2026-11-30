@@ -18,50 +18,35 @@ what brings them in or makes the site trustworthy to them. On 10-31 the Supabase
 found paused, so nobody could sign in, and the loop hadn't noticed (see LOOP.md,
 health check).
 
-**Review 2026-11-23: the blocker still isn't code.** In order, what stands
+**Review 2026-11-30: the blocker still isn't code.** In order, what stands
 between today and the first paid recovery:
 - blocked: Magnus — restore the Supabase project (SETUP Part A, first item).
-  `/api/health` 503 since 2026-10-31 (day 24 on 11-23). Supabase's restore window
-  for a paused free project is about 90 days (~late January 2027).
+  `/api/health` 503 since 2026-10-31 (day 30 on 11-30). Supabase's restore window
+  for a paused free project is about 90 days (~2027-01-29).
 - blocked: Magnus — rest of SETUP Part A (Google OAuth "In production", Resend
   SMTP in Supabase, Vercel env vars incl. `CRON_SECRET` and
   `SUPABASE_SERVICE_ROLE_KEY`). Without them sign-up emails, letters, and
   notifications don't send.
 - 🔴 Magnus posts `ops/outreach/posts.md`, after the two items above (see digest).
 
-Before the first real letter goes out, the letters must not state a wrong fact in
-the tenant's name. Items 1 and 2 fix the two places where they can. Both are
-`test-ok` (LOOP.md): no backend needed, so build ticks take them while it's down,
-one PR a day.
+The letters and the case page now state the deadline from the tenant's
+forwarding-notice answer (#47–#53). One tenant-facing gap is left:
 
-1. ⚖️ `test-ok` **Letter 1 can state a wrong deadline date.** It tells the landlord
-   "That deadline was <date>, and it has passed", and the date is the stored
-   `statutory_deadline` (move-out + 21). It ignores the "15 days after the
-   forwarding address" branch that the same paragraph recites. Example: move-out
-   6/1, landlord gets the forwarding address 6/15, real deadline 6/30. A tenant who
-   starts on 6/25 passes triage (`deadline_passed` reads the stored date), and
-   Letter 1 says 6/22 "has passed". Fix without a migration, in slices:
-   a. ~~Pure: `letterDeadline(caseRow, forwardingNoticeDate | null)` reusing
-      `computeDepositDeadline()`. Tests for both branches and the crossover.~~
-      Done 2026-11-23 (`src/lib/letters/deadline.ts`, plus
-      `letterDeadlinePassed()`). Not wired in yet; slice b does that.
-   b. ~~Record/read the forwarding-notice answer; letters and triage use the
-      computed date; `prepareLetterDispatch` blocks until answered.~~ Done
-      2026-11-24 (pure half; see Done). **Until c lands, no letter can be
-      prepared** (the block has no tenant-side way to clear it yet).
-   c. ~~The tenant answers on the case page.~~ Done 2026-11-25 (see Done).
-      Letters can be prepared again once the tenant answers.
-   d. ~~Relabel the stored date in the timeline and the case-submitted
-      email.~~ Done 2026-11-26 (see Done). Also covered the case page's
-      Claim Summary and letter-sent banner.
-   e. ~~The intake review step showed move-out + 21 as "Your landlord's legal
-      deadline" with a send-by promise.~~ Done 2026-11-27 (see Done). Now #1
-      is complete.
-2. ~~⚖️ `test-ok` **The case page misdescribes the letters.**~~ Done 2026-11-28
-   (see Done).
-3. Guide pages (old Now #1): **done for now.** Five guides, the calculator, and the
-   `/guides` index cover the verified § 47a-21(d) text. An interest guide waits on
-   a verified interest rate. City pages wait on something city-specific to say.
+1. ⚖️ `test-ok` **Dashboard list and sidebar still show the stored date as "the
+   deadline".** `src/app/dashboard/page.tsx` (multi-case list: "Deadline" +
+   overdue styling) and `src/components/app-sidebar.tsx` (`deadlineLabel()`:
+   "Deadline passed" / "Nd until deadline") read the raw `statutory_deadline`
+   (move-out + 21). For a tenant whose landlord got the forwarding address late,
+   the case page says "Earliest possible deadline" while the list and sidebar say
+   "Deadline passed". Fix: use `tenantDeadlineDisplay()` from
+   `src/lib/letters/deadline.ts` (needs the forwarding-notice answer from the
+   case's messages; if loading it in the list is too heavy, label the stored date
+   "Earliest possible deadline" and drop "passed" unless exact). Compare
+   yyyy-MM-dd strings, not `new Date()`. Tests for both components' labels. Admin
+   views (`exceptions.ts`, admin pages) are internal and may keep the stored date.
+2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+   index cover the verified § 47a-21(d) text. An interest guide waits on a
+   verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
 
 ## Spec — tenant approve-and-send
@@ -116,6 +101,8 @@ one PR a day.
   classification (🔴 if it needs a paid API)
 
 ## Done
+
+- 2026-11-23 → 11-29 — Now #1a–e and Now #2 (#47–#52), see entries below.
 
 - 2026-11-29 — ⚖️ Letter 3 (taken as `test-ok`: an existing letter string,
   proven by unit tests): removed the "NO FURTHER CORRESPONDENCE" section ("I

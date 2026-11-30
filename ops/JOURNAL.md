@@ -3,6 +3,22 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-11-30 — review — week of 11-23: seven test-ok deadline/letter fixes shipped; backend still down
+- Did: Health: `/api/health` 503 (day 30); CI on `main` green on every run; no
+  open PRs to merge. Public pages (/, /guides, the calculator, /moved-out) return
+  200. Metrics: no read access, noted in METRICS.md. Reviewed #47–#53: all fit the
+  `test-ok` class, including #53 (Letter 3, taken from Next): an existing letter
+  string, unit-tested, no new flow. Searched for remaining tenant-facing uses of
+  the stored `statutory_deadline` and found two: the dashboard multi-case list and
+  the sidebar case card. Queued as Now #1 (`test-ok`). PLAN §1 updated. Digest at
+  the top of ESCALATIONS.md; E-006 carried forward. Notified Magnus.
+- Learned: the deadline fix was spread across more screens than the 11-23 review
+  found (intake, timeline, email, case page, now list + sidebar). Grep for the raw
+  column before closing a legal item. No reply from Magnus to five digests; the
+  restore window has ~60 days left.
+- Next: build ticks take Now #1 (dashboard/sidebar deadline label). After that,
+  Now has no code items the loop may build while the backend is down.
+
 ## 2026-11-29 — build — Letter 3 "summons" line removed (test-ok, backend down)
 - Did: `/api/health` 503 (day 30); CI on `main` green; no open PRs. Now had no
   items left, so took the Letter 3 item from Next. Classified it `test-ok` under

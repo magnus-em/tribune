@@ -1,7 +1,7 @@
 URGENT: backend down since 2026-10-31
 
 `/api/health` still returns 503 (`{"ok":false,"auth":false,"db":false}`) as of
-2026-11-23 13:30 UTC (day 24). Nobody can sign in or start a case, so the build
+2026-11-30 13:20 UTC (day 30). The restore window ends around 2027-01-29. Nobody can sign in or start a case, so the build
 loop has stopped shipping tenant features until this is fixed. Only Magnus can
 restore it (free):
 
@@ -26,6 +26,60 @@ applies it. Unanswered asks never default to yes.
 
 Things only Magnus can physically do (logins, accounts, dashboards) live in
 `ops/SETUP.md`. They're to-dos, not permission requests.
+
+---
+
+## Digest — week of 2026-11-23 (review, 2026-11-30)
+
+**The one thing, fifth week running:** the backend has been down 30 days. Nobody
+can sign in or start a case. Restoring it is free and takes minutes (steps in the
+URGENT block above). Supabase keeps a paused free project restorable for about 90
+days, so roughly **60 days are left (~2027-01-29)**. After that the database may be
+gone. If you can't or won't restore it, say so under **Answer:** and the loop
+will plan around it.
+
+**Shipped (#47–#53; CI green on `main` for every run, nothing reverted, no open
+PRs).** Seven small PRs, one a day, all making the letters and tenant screens
+state the deadline correctly before the first real letter goes out. The tenant now
+answers one question on the case page ("when did your landlord get your
+forwarding address in writing?"), and the letters use the right deadline from it.
+
+**Legal changes** (merged this week):
+- #47 New `letterDeadline()`: the later of move-out + 21 days and forwarding
+  address + 15 days, reusing the calculator's math. Not wired in yet at merge.
+- #48 Letters 1–3 and triage use that date instead of the stored move-out + 21.
+  Without a forwarding date, letters call move-out + 21 the *earliest possible*
+  deadline. A letter can't be prepared until the tenant answers the question.
+- #49 The tenant answers the forwarding-address question on the case page (date /
+  not in writing / don't know). "Not in writing" is treated like "don't know":
+  the statute text doesn't say, so the letters claim nothing either way.
+- #50 Case page, letter-sent banner, timeline, and case-submitted email show the
+  exact deadline only when known, otherwise "Earliest possible deadline".
+- #51 Intake review step: no more "Your landlord's legal deadline", "appears to
+  have passed", send-by promise, or double-damages sentence.
+- #52 Case page describes what each letter says, quoting the templates. Removed
+  wrong claims ("14-day window", "fee shifting", "the public record", "court
+  summons").
+- #53 Letter 3: removed "I will not write again. The next document you receive
+  will be a summons." Tribune doesn't file and the tenant may not, so the letter
+  couldn't back it. It still says the tenant intends to file in small claims.
+- **Found this review, not yet fixed:** the dashboard case list and the sidebar
+  card still show move-out + 21 as "Deadline" / "Deadline passed". Queued as
+  BACKLOG Now #1 (`test-ok`).
+
+**Numbers:** none. No read access, and with the backend paused there is nothing
+to count.
+
+**What blocks the first paid recovery, in order:** (1) restore Supabase; (2) the
+rest of SETUP Part A (~20 min); (3) tenants, via E-006. The letters are now
+ready for a first real case once these are done. No answer to the last five
+digests. If this file isn't a good way to reach you, write one line here saying
+what is.
+
+**Ask (contacting people), open since 11-02:**
+- **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
+  Recommendation: **yes, right after (1) and (2)**, not before. Free.
+  **Answer:**
 
 ---
 
@@ -76,7 +130,7 @@ sign-in works.
 **Ask (contacting people), open since 11-02:**
 - **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
   Recommendation: **yes, right after (1) and (2)**, not before. Free.
-  **Answer:**
+  *(Carried to the 2026-11-30 digest; answer there.)*
 
 ---
 

@@ -3,6 +3,22 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-07 — review — week of 11-30: #55 shipped, then nothing buildable; backend still down
+- Did: Health: `/api/health` 503 (day 37); CI on `main` green on every run; no
+  open PRs to merge. Public pages (/, /guides, the calculator, /moved-out) return
+  200. Metrics: no read access, noted in METRICS.md. Reviewed #55 (dashboard list
+  + sidebar deadline): fits `test-ok`; the only remaining `statutory_deadline`
+  reads in tenant code feed the helpers. PLAN §1 updated. Added a `rebuild-ok`
+  class to LOOP.md and queued Now #1: prove `supabase/schema.sql` + migrations
+  rebuild the schema on a throwaway local Postgres 16 and write a "Plan B: fresh
+  project" in SETUP.md. Digest at the top of ESCALATIONS.md; E-006 carried.
+  No answered escalations to close.
+- Learned: the restore window (~01-29) is now the main risk, and approve-and-send,
+  triage, and the forwarding answer added no migrations, so nobody has checked
+  the repo SQL against the code. Postgres 16 is installed in the cloud image, so
+  that check needs no backend. No reply to six digests.
+- Next: build ticks take Now #1 (`rebuild-ok`), one PR a day.
+
 ## 2026-11-30 — build — dashboard list + sidebar deadline labels (test-ok, backend down)
 - Did: `/api/health` 503 (day 30); no open PRs. Took BACKLOG Now #1 under the
   one-`test-ok`-PR-a-day rule (#53 was 11-29; #54 was the review). The sidebar

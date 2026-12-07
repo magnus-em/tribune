@@ -1,7 +1,7 @@
 URGENT: backend down since 2026-10-31
 
 `/api/health` still returns 503 (`{"ok":false,"auth":false,"db":false}`) as of
-2026-11-30 13:20 UTC (day 30). The restore window ends around 2027-01-29. Nobody can sign in or start a case, so the build
+2026-12-07 (day 37). The restore window ends around 2027-01-29 (~53 days left). Nobody can sign in or start a case, so the build
 loop has stopped shipping tenant features until this is fixed. Only Magnus can
 restore it (free):
 
@@ -26,6 +26,46 @@ applies it. Unanswered asks never default to yes.
 
 Things only Magnus can physically do (logins, accounts, dashboards) live in
 `ops/SETUP.md`. They're to-dos, not permission requests.
+
+---
+
+## Digest — week of 2026-11-30 (review, 2026-12-07)
+
+**The one thing, sixth week running:** the backend has been down 37 days. Nobody
+can sign in or start a case. Restoring it is free and takes minutes (steps in the
+URGENT block above). About **53 days are left (~2027-01-29)** before Supabase may
+delete the paused database. It held only test data, so if the window lapses you'd
+create a fresh free project instead; the loop is now checking that the repo can
+rebuild the schema for that case (below).
+
+**Shipped (#55; CI green on `main` for every run, nothing reverted, no open
+PRs).** One PR: the dashboard case list and sidebar now show the same deadline
+the letters use. That was the last known deadline fix. Nothing else shipped
+12-01 → 12-07: there was nothing the loop is allowed to build while the backend
+is down, so build ticks ended early instead of making busywork.
+
+**Legal changes** (merged this week):
+- #55 Dashboard case list and sidebar card: the deadline comes from the tenant's
+  forwarding-address answer, not stored move-out + 21. Without a forwarding date
+  they never say "Deadline passed"; they show the earliest possible deadline.
+  Also fixed a possible one-day-off error in the sidebar countdown (UTC vs. New
+  York dates).
+
+**Numbers:** none. No read access, and with the backend paused there is nothing
+to count.
+
+**What blocks the first paid recovery, in order:** (1) restore Supabase; (2) the
+rest of SETUP Part A (~20 min); (3) tenants, via E-006. Code is ready for a first
+case. New this week: BACKLOG Now #1 proves `supabase/` can rebuild the database
+on an empty Postgres and writes a "Plan B: fresh project" in SETUP.md, in case
+the restore window lapses. It touches no live system. No reply to the last six
+digests. If this file isn't a good way to reach you, write one line here saying
+what is.
+
+**Ask (contacting people), open since 11-02:**
+- **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
+  Recommendation: **yes, right after (1) and (2)**, not before. Free.
+  **Answer:**
 
 ---
 
@@ -79,7 +119,7 @@ what is.
 **Ask (contacting people), open since 11-02:**
 - **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
   Recommendation: **yes, right after (1) and (2)**, not before. Free.
-  **Answer:**
+  *(Carried to the 2026-12-07 digest; answer there.)*
 
 ---
 

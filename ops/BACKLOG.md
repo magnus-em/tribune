@@ -18,10 +18,10 @@ what brings them in or makes the site trustworthy to them. On 10-31 the Supabase
 found paused, so nobody could sign in, and the loop hadn't noticed (see LOOP.md,
 health check).
 
-**Review 2026-11-30: the blocker still isn't code.** In order, what stands
+**Review 2026-12-07: the blocker still isn't code** (unchanged since 11-02). In order, what stands
 between today and the first paid recovery:
 - blocked: Magnus — restore the Supabase project (SETUP Part A, first item).
-  `/api/health` 503 since 2026-10-31 (day 30 on 11-30). Supabase's restore window
+  `/api/health` 503 since 2026-10-31 (day 37 on 12-07). Supabase's restore window
   for a paused free project is about 90 days (~2027-01-29).
 - blocked: Magnus — rest of SETUP Part A (Google OAuth "In production", Resend
   SMTP in Supabase, Vercel env vars incl. `CRON_SECRET` and
@@ -30,10 +30,32 @@ between today and the first paid recovery:
 - 🔴 Magnus posts `ops/outreach/posts.md`, after the two items above (see digest).
 
 Every tenant-facing screen now states the deadline from the tenant's
-forwarding-notice answer (#47–#53, plus the dashboard list and sidebar on
-11-30). No `test-ok` or `static-ok` code items are left:
+forwarding-notice answer (#47–#55). No `test-ok` or `static-ok` code items
+are left. One `rebuild-ok` item (LOOP.md) is insurance against the restore
+window lapsing (~2027-01-29):
 
-1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. `rebuild-ok` **Prove the repo can rebuild the database.** If the paused
+   project can't be restored, Magnus has to create a fresh free project, and the
+   only copy of the schema is `supabase/schema.sql` + `supabase/migrations/`.
+   Nobody has checked they still match the code (approve-and-send, triage, and
+   the forwarding-notice answer added no migrations; they store data in
+   `case_messages` / `case_actions` metadata). Slice:
+   - Start a throwaway local Postgres 16 (`/usr/lib/postgresql/16/bin`, in the
+     scratchpad, never a remote DB). Stub what Supabase provides (`auth.users`,
+     `auth.uid()`, `auth.jwt()`, `storage.buckets/objects`, roles `anon`,
+     `authenticated`, `service_role`).
+   - Find the order that works (schema.sql alone? schema.sql + which
+     migrations?) and apply it. Record every error.
+   - Diff the resulting tables, columns, and enums against
+     `src/lib/types/supabase.ts` and the `.from()/.select()` calls in `src/`.
+   - Write a `scripts/check-schema-rebuild.sh` (or a doc'd command) and a
+     "Plan B: fresh Supabase project" section in `ops/SETUP.md` with the exact
+     SQL order, the auth providers/SMTP/storage bucket to recreate, and the
+     Vercel env vars that change (URL, anon key, service-role key).
+   - Any missing SQL goes in a new additive migration file in the repo only. It
+     isn't applied anywhere by the loop.
+
+2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.

@@ -3,6 +3,29 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-07 — build — repo SQL proven to rebuild the database; two gaps fixed (rebuild-ok, backend down)
+- Did: `/api/health` 503 (day 37); CI on `main` green; no open PRs. Took BACKLOG
+  Now #1 (`rebuild-ok`). Added `scripts/check-schema-rebuild.sh`: a throwaway
+  Postgres 16 in a temp dir, Supabase stand-ins (`scripts/schema-rebuild/`),
+  `schema.sql` + migrations in filename order, RLS smoke as a tenant and an
+  admin, and a diff against `supabase.ts` plus the 67 table.column references in
+  the code's `.from()` chains. First run: `20260418_invoices.sql` failed
+  (`is_admin()` never defined in the repo) and every signed-in read failed with
+  "infinite recursion detected in policy for relation profiles" (the admin
+  profiles policy queries profiles). Fixed with two new migrations, repo only:
+  `20260418_00_is_admin_function.sql` (create-if-missing, sorts before invoices)
+  and `20261207_profiles_admin_policy_no_recursion.sql`. Re-run: PASS. Wrote
+  SETUP.md "Plan B: fresh Supabase project".
+- Learned: the live project must have SQL run outside the repo (an `is_admin()`
+  and a non-recursive profiles policy), or admin/tenant reads couldn't have
+  worked; a rebuild from the repo alone would have shipped a dead app. No
+  missing columns: approve-and-send, triage, and the forwarding answer really
+  did need no migration. `supabase.ts` is missing two tables the code uses
+  (queued in Next).
+- Next: no `rebuild-ok`/`test-ok`/`static-ok` items left; build ticks end early
+  until the backend is back or the review queues something. Not legal content;
+  nothing for the digest's Legal changes list.
+
 ## 2026-12-07 — review — week of 11-30: #55 shipped, then nothing buildable; backend still down
 - Did: Health: `/api/health` 503 (day 37); CI on `main` green on every run; no
   open PRs to merge. Public pages (/, /guides, the calculator, /moved-out) return

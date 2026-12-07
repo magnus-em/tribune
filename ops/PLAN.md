@@ -37,26 +37,27 @@ This file is the agent's north star. Every loop tick reads it first.
 
 ---
 
-## 1. Where things stand (verified 2026-11-30)
+## 1. Where things stand (verified 2026-12-07)
 
 | Area | State |
 |---|---|
-| Prod | **Backend down since 2026-10-31** (still 503 on 11-30, day 30). Supabase's restore window for a paused free project is ~90 days (~2027-01-29, about 60 days left). The Supabase project is paused; `/api/health` returns 503 (`auth` and `db` false). Nobody can sign in or start a case. Only Magnus can restore it (SETUP Part A, first item). The static homepage still loads. |
-| Product | Built end to end on `main` but not yet deployed or exercised on a real case: intake with residential question, auto-triage, tenant approve-and-send for Letters 1–3, follow-up cron and reminder, landlord-reply panel, admin exception queue, `/moved-out`, five CT deposit guides and a `/guides` index, the `/tools/deposit-deadline` calculator, SEO basics, daily `/api/health` keep-alive. The public pages are live and return 200 (checked 11-30); deploys still work. Letters 1–3, triage, intake, and the case page now use the deadline from the tenant's forwarding-notice answer (#47–#53); a letter can't be prepared until it's answered. Remaining gap: the dashboard list and sidebar still label move-out + 21 as "Deadline" (BACKLOG Now #1). |
+| Prod | **Backend down since 2026-10-31** (still 503 on 12-07, day 37). Supabase's restore window for a paused free project is ~90 days (~2027-01-29, about 53 days left). The DB held only test data (wiped 2026-06-03) before the pause, so if the window lapses a fresh free project loses no real cases, but it needs Magnus to create it and re-enter every Supabase key in Vercel (BACKLOG Now #1 checks the repo can rebuild the schema). The Supabase project is paused; `/api/health` returns 503 (`auth` and `db` false). Nobody can sign in or start a case. Only Magnus can restore it (SETUP Part A, first item). The static homepage still loads. |
+| Product | Built end to end on `main` but not yet deployed or exercised on a real case: intake with residential question, auto-triage, tenant approve-and-send for Letters 1–3, follow-up cron and reminder, landlord-reply panel, admin exception queue, `/moved-out`, five CT deposit guides and a `/guides` index, the `/tools/deposit-deadline` calculator, SEO basics, daily `/api/health` keep-alive. The public pages are live and return 200 (checked 12-07); deploys still work. Letters 1–3, triage, intake, the case page, the dashboard list, and the sidebar now use the deadline from the tenant's forwarding-notice answer (#47–#55); a letter can't be prepared until it's answered. |
 | Inbound email | `reply.usetribune.org` MX → Resend inbound. **Unverified:** Resend webhook and `RESEND_WEBHOOK_SECRET` in Vercel. |
 | Prod env vars | **Unknown.** SETUP Part A not done (Resend, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, Google OAuth publishing, Supabase SMTP). |
 | Real usage | **Unknown.** No read-only role yet; with the backend paused there is none. |
 | Acquisition | Outreach drafts in `ops/outreach/posts.md`; not posted. No tenants have been invited. |
 | Code health | CI (`check`: lint, typecheck, unit, build) green on `main`. No E2E, no staging. |
-| Legal | LEGAL_REVIEW + UPL_POSTURE written. No attorney review, by founder decision (2026-10-30). The public pages now restate only verified § 47a-21(d) text. The letter deadline and case-page letter descriptions were fixed 11-23 → 11-29; Letter 3 no longer promises a summons. One tenant-screen deadline label remains (BACKLOG Now #1). |
+| Legal | LEGAL_REVIEW + UPL_POSTURE written. No attorney review, by founder decision (2026-10-30). The public pages now restate only verified § 47a-21(d) text. The letter deadline and case-page letter descriptions were fixed 11-23 → 11-29; Letter 3 no longer promises a summons. The last tenant-screen deadline labels (dashboard list, sidebar) were fixed 11-30 (#55). No known legal-accuracy defects remain in tenant copy. |
 
 **What blocks the first paid recovery, in order:** (1) restore the Supabase
 project; (2) the rest of SETUP Part A so sign-up, letters, and notifications
 actually send; (3) tenants: Magnus posts the drafted outreach. Unchanged
-11-02 → 11-30: no setup item done, E-006 unanswered, no reply to five digests.
-Code isn't the bottleneck. The letters are ready for a first case; one small
-`test-ok` label fix remains (BACKLOG Now #1). While the backend is down the loop
-takes `test-ok` legal-accuracy fixes, one PR a day (LOOP.md).
+11-02 → 12-07: no setup item done, E-006 unanswered, no reply to six digests.
+Code isn't the bottleneck. The letters are ready for a first case. Nothing
+shipped 12-01 → 12-07: no `static-ok` or `test-ok` items were left. The one loop
+item left is insurance against the restore window lapsing: prove the repo's SQL
+rebuilds the schema on an empty Postgres (BACKLOG Now #1, `rebuild-ok`).
 
 ---
 

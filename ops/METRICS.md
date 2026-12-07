@@ -5,6 +5,7 @@ review tick. Newest first. Definitions are in PLAN.md §2.
 
 | Week of | Users (new) | Cases (new) | Letters sent | Replies | Recovered $ (30d) | Fees paid $ | Notes |
 |---|---|---|---|---|---|---|---|
+| 2026-12-07 | ? | ? | ? | ? | ? | ? | No read access (`SUPABASE_READONLY_DB_URL` not in the cloud env). Backend paused all week (since 2026-10-31, day 37 on 12-07), so no usage was possible. |
 | 2026-11-30 | ? | ? | ? | ? | ? | ? | No read access (`SUPABASE_READONLY_DB_URL` not in the cloud env). Backend paused all week (since 2026-10-31, day 30 on 11-30), so no usage was possible. |
 | 2026-11-23 | ? | ? | ? | ? | ? | ? | No read access (`SUPABASE_READONLY_DB_URL` not in the cloud env). Backend paused all week (since 2026-10-31, day 24 on 11-23), so no usage was possible. |
 | 2026-11-16 | ? | ? | ? | ? | ? | ? | No read access (`SUPABASE_READONLY_DB_URL` not in the cloud env). Backend paused all week (since 2026-10-31, day 17), so no usage was possible. |

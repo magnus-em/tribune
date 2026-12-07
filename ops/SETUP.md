@@ -42,6 +42,57 @@ Without these, letters and notifications don't send in production.
       redirect allowlist.
 - [ ] Confirm `is_admin = true` on your prod profile (Supabase → Table editor → profiles).
 
+## Plan B — fresh Supabase project (only if the restore fails)
+
+Use this only if **Restore project** isn't offered or fails (Supabase may delete a
+paused free project ~90 days after pausing; for `tribune` that's about
+2027-01-29). The old project held only test data, so nothing real is lost. Free.
+About 30 minutes. Checked on 2026-12-07 with `scripts/check-schema-rebuild.sh`,
+which applies the same files, in the same order, to an empty local Postgres and
+proves the code's tables, columns, and RLS work (re-run it after any SQL change).
+
+1. supabase.com → **New project** (free tier). Save the database
+   password in your password manager, not in the repo.
+2. **SQL Editor**, one file at a time, in this order (paste each whole file and
+   run it; every one must finish without an error):
+   1. `supabase/schema.sql`
+   2. then every file in `supabase/migrations/` in filename order:
+      `20260414_first_slice.sql`, `20260415_signature_photo_description.sql`,
+      `20260416_fix_storage_rls.sql`, `20260417_contingency_15pct.sql`,
+      `20260418_00_is_admin_function.sql`, `20260418_direct_correspondence.sql`,
+      `20260418_invoices.sql`, `20260603_admin_update_case_messages.sql`,
+      `20260603_declined_case_flow.sql`,
+      `20260611_tenant_recovery_and_message_guard.sql`,
+      `20261207_profiles_admin_policy_no_recursion.sql`.
+
+   This creates the tables, enums, RLS policies, `next_invoice_number()`, and
+   the private `case-documents` Storage bucket. It also creates an empty
+   `pending_cases` table the app no longer uses; leave it.
+3. **Auth → Providers:** enable **Email** (password sign-in) and **Google**.
+   For Google, paste the existing OAuth client ID and secret (Google Cloud
+   console → Credentials), and add the new project's callback URL that Supabase
+   shows (`https://<new-ref>.supabase.co/auth/v1/callback`) to that OAuth
+   client's **Authorized redirect URIs**.
+4. **Auth → URL Configuration:** Site URL `https://usetribune.org`; redirect
+   allowlist `https://usetribune.org/**`.
+5. **Auth → SMTP:** the same Resend settings as Part A.
+6. **Vercel → Environment Variables (Production)** — these three change; replace
+   them with the new project's values (Supabase → Settings → API), then redeploy:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+
+   Everything else in Part A (`RESEND_*`, `ADMIN_EMAIL`, `CRON_SECRET`, …) stays.
+   Update `.env.local` the same way for local runs.
+7. Open https://usetribune.org/api/health and look for `{"ok":true,...}`.
+8. Sign in once on https://usetribune.org/login, then Table editor → `profiles`
+   → set `is_admin = true` on your row.
+
+If the old project **is** restored instead, the two 2026-12-07 migrations are
+optional there: `20260418_00_is_admin_function.sql` does nothing when
+`is_admin()` already exists, and `20261207_profiles_admin_policy_no_recursion.sql`
+only swaps one profiles read policy for an equivalent one.
+
 ## Part B — makes the loop safer and smarter (free, do when you can)
 
 - [ ] **GitHub:** Settings → Branches → protect `main`: require the `check` status

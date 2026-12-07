@@ -30,32 +30,12 @@ between today and the first paid recovery:
 - 🔴 Magnus posts `ops/outreach/posts.md`, after the two items above (see digest).
 
 Every tenant-facing screen now states the deadline from the tenant's
-forwarding-notice answer (#47–#55). No `test-ok` or `static-ok` code items
-are left. One `rebuild-ok` item (LOOP.md) is insurance against the restore
-window lapsing (~2027-01-29):
+forwarding-notice answer (#47–#55), and the repo SQL is proven to rebuild the
+database (`scripts/check-schema-rebuild.sh`, SETUP.md "Plan B", 12-07). No
+`test-ok`, `static-ok`, or `rebuild-ok` code items are left. Build ticks end
+early until the backend is restored or the review queues something.
 
-1. `rebuild-ok` **Prove the repo can rebuild the database.** If the paused
-   project can't be restored, Magnus has to create a fresh free project, and the
-   only copy of the schema is `supabase/schema.sql` + `supabase/migrations/`.
-   Nobody has checked they still match the code (approve-and-send, triage, and
-   the forwarding-notice answer added no migrations; they store data in
-   `case_messages` / `case_actions` metadata). Slice:
-   - Start a throwaway local Postgres 16 (`/usr/lib/postgresql/16/bin`, in the
-     scratchpad, never a remote DB). Stub what Supabase provides (`auth.users`,
-     `auth.uid()`, `auth.jwt()`, `storage.buckets/objects`, roles `anon`,
-     `authenticated`, `service_role`).
-   - Find the order that works (schema.sql alone? schema.sql + which
-     migrations?) and apply it. Record every error.
-   - Diff the resulting tables, columns, and enums against
-     `src/lib/types/supabase.ts` and the `.from()/.select()` calls in `src/`.
-   - Write a `scripts/check-schema-rebuild.sh` (or a doc'd command) and a
-     "Plan B: fresh Supabase project" section in `ops/SETUP.md` with the exact
-     SQL order, the auth providers/SMTP/storage bucket to recreate, and the
-     Vercel env vars that change (URL, anon key, service-role key).
-   - Any missing SQL goes in a new additive migration file in the repo only. It
-     isn't applied anywhere by the loop.
-
-2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
@@ -89,6 +69,11 @@ window lapsing (~2027-01-29):
 ## Next
 
 - Doc drift: ARCHITECTURE.md and SPEC.md vs. the code.
+- `src/lib/types/supabase.ts` lacks `invoices`, `case_documents`, the six
+  resolution columns on `cases`, and the `document_kind` enum (the rebuild check
+  lists them as "extra"). Regenerate with `supabase gen types` once a project is
+  up, or add them by hand from the migrations. `rebuild-ok`-eligible if the
+  review wants it while the backend is down.
 - Migrate `next lint` → ESLint CLI.
 - RLS: "Tenants can update own cases" allows any column (status,
   `current_letter_number`, amounts). Narrow it — a column-limited policy or a
@@ -112,6 +97,18 @@ window lapsing (~2027-01-29):
   classification (🔴 if it needs a paid API)
 
 ## Done
+
+- 2026-12-07 — `rebuild-ok` The repo SQL rebuilds the database.
+  `scripts/check-schema-rebuild.sh` starts a throwaway local Postgres 16, loads
+  Supabase stand-ins, applies `supabase/schema.sql` + every migration in
+  filename order, runs RLS smoke queries as a tenant and an admin, and diffs the
+  result against `src/lib/types/supabase.ts` and the tables/columns the code
+  names in `.from()` chains. It found two gaps, both fixed in new migrations
+  (repo only, not applied anywhere): `is_admin()` was never defined, so
+  `20260418_invoices.sql` failed (`20260418_00_is_admin_function.sql`, create-if-
+  missing); and the profiles admin read policy recursed into itself, so every
+  signed-in read failed (`20261207_profiles_admin_policy_no_recursion.sql`).
+  SETUP.md "Plan B: fresh Supabase project" lists the exact order and settings.
 
 - 2026-11-30 — ⚖️ `test-ok` Dashboard multi-case list and sidebar case card use
   `tenantDeadlineDisplay()` (the tenant's forwarding-notice answer), not the

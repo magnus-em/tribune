@@ -91,6 +91,82 @@ else
   echo "  FAIL  RLS smoke"; echo "$out" | sed 's/^/        /'; FAIL=1
 fi
 
+echo "== Tenant UPDATE guard on cases (20261214_cases_tenant_update_guard.sql)"
+GUARD="$WORK/guard.sql"
+cat > "$GUARD" <<'SQL'
+-- Runs after the RLS smoke, which committed the tenant, admin, and case c1.
+-- Case c2 starts at letter 0, intake_submitted.
+insert into public.cases (id, tenant_id, property_address, landlord_name, lease_start_date,
+  lease_end_date, move_out_date, deposit_amount_cents, amount_withheld_cents,
+  situation_description, statutory_deadline)
+values ('00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-00000000000a',
+  'x', 'x', '2026-01-01', '2026-06-30', '2026-06-30', 100000, 60000, 'x', '2026-07-21');
+create function pg_temp.tenant_try(sql text) returns text language plpgsql as $$
+declare n int;
+begin
+  execute sql; get diagnostics n = row_count;
+  return case when n = 1 then 'ok' else 'rows=' || n end;
+exception when insufficient_privilege then return 'denied';
+end $$;
+do $$
+declare c text := '00000000-0000-0000-0000-0000000000c2'; r text;
+  setter text;
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+  set local role authenticated;
+  -- Allowed: the columns the tenant's own server actions write.
+  r := pg_temp.tenant_try(format('update public.cases set landlord_email = %L where id = %L', 'l@example.test', c));
+  if r <> 'ok' then raise exception 'tenant landlord_email update: %', r; end if;
+  r := pg_temp.tenant_try(format('update public.cases set forwarding_address = %L where id = %L', 'y', c));
+  if r <> 'ok' then raise exception 'tenant forwarding_address update: %', r; end if;
+  -- Denied: status (other than resolved), letter number, amounts, fee, deadline.
+  foreach setter in array array[
+    'status = ''awaiting_landlord''',
+    'status = ''under_review''',
+    'current_letter_number = 1',
+    'amount_withheld_cents = 100000',
+    'deposit_amount_cents = 200000',
+    'deposit_returned_cents = 50000',
+    'contingency_pct = 0',
+    'statutory_deadline = ''2027-01-01''',
+    'tenant_id = ''00000000-0000-0000-0000-00000000000b''',
+    'status = ''resolved'', deposit_returned_cents = 100001',
+    'status = ''resolved'', current_letter_number = 3'
+  ] loop
+    r := pg_temp.tenant_try(format('update public.cases set %s where id = %L', setter, c));
+    if r <> 'denied' then raise exception 'tenant update "%" was not denied: %', setter, r; end if;
+  end loop;
+  -- Allowed: reporting a recovery (reportRecovery()).
+  r := pg_temp.tenant_try(format('update public.cases set status = ''resolved'', deposit_returned_cents = 90000 where id = %L', c));
+  if r <> 'ok' then raise exception 'tenant recovery report: %', r; end if;
+  -- Denied once resolved: contact details, and the returned amount again.
+  r := pg_temp.tenant_try(format('update public.cases set landlord_email = %L where id = %L', 'z@example.test', c));
+  if r <> 'denied' then raise exception 'tenant contact change after resolve: %', r; end if;
+  r := pg_temp.tenant_try(format('update public.cases set deposit_returned_cents = 100000 where id = %L', c));
+  if r <> 'denied' then raise exception 'tenant second returned-amount change: %', r; end if;
+  reset role;
+
+  -- The admin can still change anything.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+  set local role authenticated;
+  r := pg_temp.tenant_try(format('update public.cases set status = ''awaiting_landlord'', current_letter_number = 1, amount_withheld_cents = 50000 where id = %L', c));
+  if r <> 'ok' then raise exception 'admin update: %', r; end if;
+  reset role;
+
+  -- The service role (no auth.uid()) can still change anything.
+  perform set_config('request.jwt.claim.sub', '', true);
+  set local role service_role;
+  r := pg_temp.tenant_try(format('update public.cases set current_letter_number = 2, status = ''awaiting_landlord'' where id = %L', c));
+  if r <> 'ok' then raise exception 'service-role update: %', r; end if;
+  reset role;
+end $$;
+SQL
+if out="$(as_pg "${PSQL[@]}" -1 -f "$GUARD" 2>&1)"; then
+  echo "  ok    tenant: contact details + recovery report allowed; status/letter number/amounts/fee/deadline denied; admin and service role unaffected"
+else
+  echo "  FAIL  tenant UPDATE guard"; echo "$out" | sed 's/^/        /'; FAIL=1
+fi
+
 echo "== Diff against src/lib/types/supabase.ts"
 DB_JSON="$WORK/db.json"
 as_pg "${PSQL[@]}" -At -c "

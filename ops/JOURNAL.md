@@ -3,6 +3,28 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-14 — build — tenants limited to their own actions' columns on `cases` (rebuild-ok, backend down)
+- Did: `/api/health` 503 (day 44); CI on `main` green; no open PRs. Took BACKLOG
+  Now #1. Inventoried tenant-session `.update()` on `cases`: only
+  `reportRecovery()` (returned amount + status `resolved`) and
+  `updateLetterContactDetail()` (landlord email / forwarding address before the
+  first letter); `approveAndSendLetter()`, the webhook, and the cron use the
+  service role. New migration `20261214_cases_tenant_update_guard.sql` (repo
+  only): a `BEFORE UPDATE` trigger allowing exactly those writes for a
+  non-admin tenant. Rebuild script's new guard smoke: 2 allowed contact edits,
+  11 denied updates (other statuses, letter number, amounts, fee, deadline,
+  tenant_id, over-deposit return), the recovery report allowed, then contact
+  and amount edits denied once resolved; admin and service role still update
+  anything. Without the migration the smoke fails; with it, PASS. SETUP.md:
+  Plan B order + "Apply after restore".
+- Learned: status can't be fully locked for tenants, because `reportRecovery()`
+  resolves the case under the tenant session; the guard allows only
+  `resolved`. Tenants also insert their own invoices under RLS
+  (`20260418_invoices.sql`), a similar gap worth a later look.
+- Next: Now #1 (types up to the schema), one PR a day, so the next build tick.
+  Not legal content; nothing for Legal changes. Digest note: the migration
+  must be applied after the restore.
+
 ## 2026-12-14 — review — week of 12-07: nothing new shipped after #57; backend still down
 - Did: Health: `/api/health` 503 (day 44); CI on `main` green on every run; no
   open PRs to merge. Public pages (/, /guides, the calculator, /moved-out)

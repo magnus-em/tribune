@@ -18,10 +18,10 @@ what brings them in or makes the site trustworthy to them. On 10-31 the Supabase
 found paused, so nobody could sign in, and the loop hadn't noticed (see LOOP.md,
 health check).
 
-**Review 2026-12-07: the blocker still isn't code** (unchanged since 11-02). In order, what stands
+**Review 2026-12-14: the blocker still isn't code** (unchanged since 11-02). In order, what stands
 between today and the first paid recovery:
 - blocked: Magnus — restore the Supabase project (SETUP Part A, first item).
-  `/api/health` 503 since 2026-10-31 (day 37 on 12-07). Supabase's restore window
+  `/api/health` 503 since 2026-10-31 (day 44 on 12-14). Supabase's restore window
   for a paused free project is about 90 days (~2027-01-29).
 - blocked: Magnus — rest of SETUP Part A (Google OAuth "In production", Resend
   SMTP in Supabase, Vercel env vars incl. `CRON_SECRET` and
@@ -31,11 +31,33 @@ between today and the first paid recovery:
 
 Every tenant-facing screen now states the deadline from the tenant's
 forwarding-notice answer (#47–#55), and the repo SQL is proven to rebuild the
-database (`scripts/check-schema-rebuild.sh`, SETUP.md "Plan B", 12-07). No
-`test-ok`, `static-ok`, or `rebuild-ok` code items are left. Build ticks end
-early until the backend is restored or the review queues something.
+database (`scripts/check-schema-rebuild.sh`, SETUP.md "Plan B", 12-07). Review
+12-14 queued two `rebuild-ok` items from Next. Neither unblocks the first
+recovery; both shrink the work after a restore or a Plan B rebuild. One PR a
+day; after them, build ticks end early again.
 
-1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. `rebuild-ok` Narrow the tenant UPDATE policy on `cases`. Today "Tenants can
+   update own cases" (`20260611_tenant_recovery_and_message_guard.sql`) lets a
+   tenant change any column of their own case (status, `current_letter_number`,
+   amounts, fee fields) straight from the browser. New additive migration (repo
+   only, not applied anywhere): keep tenant updates possible only for the
+   columns the session-client tenant actions actually write. First inventory
+   every `.update()` on `cases` under the tenant session in
+   `src/app/dashboard/**` and `src/app/dashboard/new-case/**`; service-role
+   writes are unaffected. A `BEFORE UPDATE` trigger that rejects changes to
+   other columns when `auth.uid()` is the tenant and not an admin is simplest
+   to prove. Extend `scripts/check-schema-rebuild.sh`'s RLS smoke: a tenant
+   update of an allowed column succeeds; of `status`/`current_letter_number`/
+   an amount fails; an admin update still succeeds. Add the file to SETUP.md
+   "Plan B" order and to the restore steps as "apply after restore".
+2. `rebuild-ok` Bring `src/lib/types/supabase.ts` up to the schema: add
+   `invoices`, `case_documents`, the resolution columns on `cases`, the three
+   missing `case_status` values, and the `document_kind` enum, by hand from the
+   migrations (the rebuild check lists them as "extra"; leave `pending_cases`
+   out, it's removed per CLAUDE.md). Done when the check reports no "extra"
+   except `pending_cases`, and `npx tsc --noEmit` passes. Types only; no
+   runtime change.
+3. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
@@ -69,16 +91,7 @@ early until the backend is restored or the review queues something.
 ## Next
 
 - Doc drift: ARCHITECTURE.md and SPEC.md vs. the code.
-- `src/lib/types/supabase.ts` lacks `invoices`, `case_documents`, the six
-  resolution columns on `cases`, and the `document_kind` enum (the rebuild check
-  lists them as "extra"). Regenerate with `supabase gen types` once a project is
-  up, or add them by hand from the migrations. `rebuild-ok`-eligible if the
-  review wants it while the backend is down.
 - Migrate `next lint` → ESLint CLI.
-- RLS: "Tenants can update own cases" allows any column (status,
-  `current_letter_number`, amounts). Narrow it — a column-limited policy or a
-  trigger — so tenant writes go only through the server actions. Needs a
-  migration (see the migration note below).
 - ⚖️ Store the forwarding-address date in a column and correct the stored
   `statutory_deadline` (after Now #1, which fixes the letter without a migration).
   Needs an additive migration — blocked: cloud ticks can't apply migrations. Write

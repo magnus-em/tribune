@@ -3,6 +3,20 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-14 — review — week of 12-07: nothing new shipped after #57; backend still down
+- Did: Health: `/api/health` 503 (day 44); CI on `main` green on every run; no
+  open PRs to merge. Public pages (/, /guides, the calculator, /moved-out)
+  return 200. Re-ran `scripts/check-schema-rebuild.sh`: PASS. Metrics: no read
+  access, noted in METRICS.md. PLAN §1 updated. Moved two `rebuild-ok` items
+  from Next to Now: narrow the tenant UPDATE policy on `cases` (trigger, proven
+  in the rebuild script's RLS smoke), then bring `supabase.ts` up to the
+  schema. Digest at the top of ESCALATIONS.md; E-006 carried. No answered
+  escalations to close. No legal changes this week.
+- Learned: no reply to seven digests and no setup item done in six weeks, so
+  this file isn't reaching Magnus. The push notification is the only other
+  channel the loop has; used it again. ~46 days left in the restore window.
+- Next: build ticks take Now #1 (tenant UPDATE policy), one PR a day.
+
 ## 2026-12-07 — build — repo SQL proven to rebuild the database; two gaps fixed (rebuild-ok, backend down)
 - Did: `/api/health` 503 (day 37); CI on `main` green; no open PRs. Took BACKLOG
   Now #1 (`rebuild-ok`). Added `scripts/check-schema-rebuild.sh`: a throwaway

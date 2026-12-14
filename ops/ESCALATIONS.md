@@ -1,7 +1,7 @@
 URGENT: backend down since 2026-10-31
 
 `/api/health` still returns 503 (`{"ok":false,"auth":false,"db":false}`) as of
-2026-12-07 (day 37). The restore window ends around 2027-01-29 (~53 days left). Nobody can sign in or start a case, so the build
+2026-12-14 (day 44). The restore window ends around 2027-01-29 (~46 days left). Nobody can sign in or start a case, so the build
 loop has stopped shipping tenant features until this is fixed. Only Magnus can
 restore it (free):
 
@@ -26,6 +26,46 @@ applies it. Unanswered asks never default to yes.
 
 Things only Magnus can physically do (logins, accounts, dashboards) live in
 `ops/SETUP.md`. They're to-dos, not permission requests.
+
+---
+
+## Digest — week of 2026-12-07 (review, 2026-12-14)
+
+**The one thing, seventh week running:** the backend has been down 44 days.
+Nobody can sign in or start a case. Restoring it is free and takes minutes
+(steps in the URGENT block above). About **46 days are left (~2027-01-29)**.
+If the window lapses, the repo can now rebuild the database on a fresh free
+project (SETUP.md "Plan B"), but that needs you to create the project and
+re-enter the keys in Vercel, which is more work than clicking Restore.
+
+**Shipped (#57; CI green on `main` for every run, nothing reverted, no open
+PRs).** One PR, merged 12-07 just after last week's digest: a script that
+builds the whole database from the repo's SQL on a throwaway local Postgres and
+checks it against the code. It found two gaps that would have broken a fresh
+project (a missing `is_admin()` function and a sign-in policy that looped on
+itself). Both are fixed in new repo migrations, not applied anywhere. Re-ran
+it today: still passes. Nothing shipped 12-08 → 12-14; build ticks had nothing
+they're allowed to build and ended early.
+
+**Legal changes:** none. #57 is database SQL only; no letter, citation, or
+deadline/damages math changed.
+
+**Numbers:** none. No read access, and with the backend paused there is nothing
+to count.
+
+**What blocks the first paid recovery, in order:** (1) restore Supabase; (2) the
+rest of SETUP Part A (~20 min); (3) tenants, via E-006. Unchanged since 11-02.
+Meanwhile the loop is queuing two small database fixes it can prove locally
+(BACKLOG Now): stop tenants from editing their case's status and amounts
+directly, and bring the code's database types up to date. Neither is a
+blocker; they just mean less to fix after the restore. No reply to the last
+seven digests. If this file isn't a good way to reach you, write one line here
+saying what is.
+
+**Ask (contacting people), open since 11-02:**
+- **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
+  Recommendation: **yes, right after (1) and (2)**, not before. Free.
+  **Answer:**
 
 ---
 
@@ -65,7 +105,7 @@ what is.
 **Ask (contacting people), open since 11-02:**
 - **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
   Recommendation: **yes, right after (1) and (2)**, not before. Free.
-  **Answer:**
+  *(Carried to the 2026-12-14 digest; answer there.)*
 
 ---
 

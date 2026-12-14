@@ -12,7 +12,9 @@ Without these, letters and notifications don't send in production.
       Supabase → project `tribune` → **Restore project**. Found paused on
       2026-10-31: free projects pause after a week without traffic, and while
       paused nobody can sign in. The daily `/api/health` cron keeps it awake from
-      now on and emails `ADMIN_EMAIL` if it goes down again.
+      now on and emails `ADMIN_EMAIL` if it goes down again. Then run
+      `supabase/migrations/20261214_cases_tenant_update_guard.sql` in the SQL
+      Editor (see "Apply after restore" under Plan B).
 - [ ] **Google sign-in:** Google Cloud console → APIs & Services → OAuth consent
       screen → publishing status **In production**. While it says "Testing",
       only the listed test users can sign in with Google. Email, profile, and
@@ -63,7 +65,8 @@ proves the code's tables, columns, and RLS work (re-run it after any SQL change)
       `20260418_invoices.sql`, `20260603_admin_update_case_messages.sql`,
       `20260603_declined_case_flow.sql`,
       `20260611_tenant_recovery_and_message_guard.sql`,
-      `20261207_profiles_admin_policy_no_recursion.sql`.
+      `20261207_profiles_admin_policy_no_recursion.sql`,
+      `20261214_cases_tenant_update_guard.sql`.
 
    This creates the tables, enums, RLS policies, `next_invoice_number()`, and
    the private `case-documents` Storage bucket. It also creates an empty
@@ -92,6 +95,12 @@ If the old project **is** restored instead, the two 2026-12-07 migrations are
 optional there: `20260418_00_is_admin_function.sql` does nothing when
 `is_admin()` already exists, and `20261207_profiles_admin_policy_no_recursion.sql`
 only swaps one profiles read policy for an equivalent one.
+
+**Apply after restore (not optional):** `20261214_cases_tenant_update_guard.sql`
+(SQL Editor, paste the whole file, run). Until it runs, a signed-in tenant can
+change any column of their own case from the browser (status, letter number,
+amounts, fee). It adds a trigger that limits tenants to what their own actions
+write; admins and the server's service role are unaffected.
 
 ## Part B — makes the loop safer and smarter (free, do when you can)
 

@@ -36,28 +36,14 @@ database (`scripts/check-schema-rebuild.sh`, SETUP.md "Plan B", 12-07). Review
 recovery; both shrink the work after a restore or a Plan B rebuild. One PR a
 day; after them, build ticks end early again.
 
-1. `rebuild-ok` Narrow the tenant UPDATE policy on `cases`. Today "Tenants can
-   update own cases" (`20260611_tenant_recovery_and_message_guard.sql`) lets a
-   tenant change any column of their own case (status, `current_letter_number`,
-   amounts, fee fields) straight from the browser. New additive migration (repo
-   only, not applied anywhere): keep tenant updates possible only for the
-   columns the session-client tenant actions actually write. First inventory
-   every `.update()` on `cases` under the tenant session in
-   `src/app/dashboard/**` and `src/app/dashboard/new-case/**`; service-role
-   writes are unaffected. A `BEFORE UPDATE` trigger that rejects changes to
-   other columns when `auth.uid()` is the tenant and not an admin is simplest
-   to prove. Extend `scripts/check-schema-rebuild.sh`'s RLS smoke: a tenant
-   update of an allowed column succeeds; of `status`/`current_letter_number`/
-   an amount fails; an admin update still succeeds. Add the file to SETUP.md
-   "Plan B" order and to the restore steps as "apply after restore".
-2. `rebuild-ok` Bring `src/lib/types/supabase.ts` up to the schema: add
+1. `rebuild-ok` Bring `src/lib/types/supabase.ts` up to the schema: add
    `invoices`, `case_documents`, the resolution columns on `cases`, the three
    missing `case_status` values, and the `document_kind` enum, by hand from the
    migrations (the rebuild check lists them as "extra"; leave `pending_cases`
    out, it's removed per CLAUDE.md). Done when the check reports no "extra"
    except `pending_cases`, and `npx tsc --noEmit` passes. Types only; no
    runtime change.
-3. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
@@ -110,6 +96,17 @@ day; after them, build ticks end early again.
   classification (🔴 if it needs a paid API)
 
 ## Done
+
+- 2026-12-14 — `rebuild-ok` Tenants can no longer change any column of their
+  own case. New `20261214_cases_tenant_update_guard.sql` (repo only, not
+  applied anywhere): a `BEFORE UPDATE` trigger that, when `auth.uid()` is the
+  case's tenant and not an admin, allows only what the tenant's own actions
+  write: `landlord_email`/`forwarding_address` while letter 0 and
+  `intake_submitted`/`under_review` (`updateLetterContactDetail`), and
+  `status = 'resolved'` with `deposit_returned_cents` in 0..deposit
+  (`reportRecovery`). Everything else raises 42501. Service role and admins
+  unaffected. `scripts/check-schema-rebuild.sh` proves it (fails without the
+  migration). SETUP.md: Plan B order + "Apply after restore".
 
 - 2026-12-07 — `rebuild-ok` The repo SQL rebuilds the database.
   `scripts/check-schema-rebuild.sh` starts a throwaway local Postgres 16, loads

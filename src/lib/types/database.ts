@@ -23,6 +23,10 @@ export const STATUS_LABELS: Record<CaseStatus, string> = {
   resolved: "Resolved",
   closed: "Closed",
   declined: "Declined",
+  // In the enum since 20260414_first_slice.sql; no code sets these yet.
+  awaiting_tenant: "Awaiting Your Reply",
+  in_collections: "Fee Overdue",
+  dead: "Closed",
 };
 
 export const STATUS_DESCRIPTIONS: Record<CaseStatus, string> = {
@@ -35,4 +39,8 @@ export const STATUS_DESCRIPTIONS: Record<CaseStatus, string> = {
   resolved: "Your case has been resolved.",
   closed: "This case has been closed.",
   declined: "Tribune is unable to take this case.",
+  // In the enum since 20260414_first_slice.sql; no code sets these yet.
+  awaiting_tenant: "Tribune needs information from you to continue.",
+  in_collections: "Tribune's fee invoice for this case is overdue.",
+  dead: "This case has been closed.",
 };

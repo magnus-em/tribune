@@ -3,6 +3,22 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-15 — build — types match the schema (rebuild-ok, backend down)
+- Did: `/api/health` 503 (day 45); no open PRs. Took BACKLOG Now #1. Added to
+  `src/lib/types/supabase.ts`, from the migrations: `invoices`,
+  `case_documents`, the six resolution columns on `cases`, three missing
+  `case_status` values, the `document_kind` enum, and the two RPC functions.
+  Rebuild check: only `pending_cases` extra (left out on purpose). Widening
+  `CaseStatus` broke the two `Record<CaseStatus, string>` maps in
+  `database.ts`; added neutral Tribune-voice entries for the three statuses.
+  lint, tsc, 624 tests, build all pass.
+- Learned: the Supabase client isn't typed with `Database`, so these types
+  only feed the hand-written aliases in `database.ts`; `.from("invoices")`
+  stays untyped until the client is. `awaiting_tenant` / `in_collections` /
+  `dead` exist in the enum but nothing in `src/` sets or reads them.
+- Next: Now has nothing buildable while the backend is down; build ticks end
+  early. Not legal content; nothing for Legal changes.
+
 ## 2026-12-14 — build — tenants limited to their own actions' columns on `cases` (rebuild-ok, backend down)
 - Did: `/api/health` 503 (day 44); CI on `main` green; no open PRs. Took BACKLOG
   Now #1. Inventoried tenant-session `.update()` on `cases`: only

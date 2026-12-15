@@ -32,18 +32,10 @@ between today and the first paid recovery:
 Every tenant-facing screen now states the deadline from the tenant's
 forwarding-notice answer (#47–#55), and the repo SQL is proven to rebuild the
 database (`scripts/check-schema-rebuild.sh`, SETUP.md "Plan B", 12-07). Review
-12-14 queued two `rebuild-ok` items from Next. Neither unblocks the first
-recovery; both shrink the work after a restore or a Plan B rebuild. One PR a
-day; after them, build ticks end early again.
+12-14 queued two `rebuild-ok` items from Next; both shipped (#59, 12-15 types).
+Nothing buildable is left while the backend is down: build ticks end early.
 
-1. `rebuild-ok` Bring `src/lib/types/supabase.ts` up to the schema: add
-   `invoices`, `case_documents`, the resolution columns on `cases`, the three
-   missing `case_status` values, and the `document_kind` enum, by hand from the
-   migrations (the rebuild check lists them as "extra"; leave `pending_cases`
-   out, it's removed per CLAUDE.md). Done when the check reports no "extra"
-   except `pending_cases`, and `npx tsc --noEmit` passes. Types only; no
-   runtime change.
-2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
@@ -96,6 +88,15 @@ day; after them, build ticks end early again.
   classification (🔴 if it needs a paid API)
 
 ## Done
+
+- 2026-12-15 — `rebuild-ok` `src/lib/types/supabase.ts` matches the schema:
+  added `invoices`, `case_documents` (incl. `description`), the six resolution
+  columns on `cases`, `case_status` values `awaiting_tenant` / `in_collections`
+  / `dead`, the `document_kind` enum (7 values), and the `is_admin()` /
+  `next_invoice_number()` functions, by hand from the migrations.
+  `scripts/check-schema-rebuild.sh` now reports only `pending_cases` as extra.
+  `STATUS_LABELS` / `STATUS_DESCRIPTIONS` gained entries for the three statuses
+  (required by `Record<CaseStatus, …>`; no code sets them).
 
 - 2026-12-14 — `rebuild-ok` Tenants can no longer change any column of their
   own case. New `20261214_cases_tenant_update_guard.sql` (repo only, not

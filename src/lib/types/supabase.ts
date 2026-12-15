@@ -46,6 +46,60 @@ export type Database = {
           },
         ]
       }
+      case_documents: {
+        Row: {
+          case_id: string
+          content_type: string | null
+          created_at: string
+          description: string | null
+          id: string
+          kind: Database["public"]["Enums"]["document_kind"]
+          original_filename: string
+          size_bytes: number | null
+          storage_path: string
+          uploaded_by: string
+        }
+        Insert: {
+          case_id: string
+          content_type?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["document_kind"]
+          original_filename: string
+          size_bytes?: number | null
+          storage_path: string
+          uploaded_by: string
+        }
+        Update: {
+          case_id?: string
+          content_type?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["document_kind"]
+          original_filename?: string
+          size_bytes?: number | null
+          storage_path?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "case_documents_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_documents_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       case_messages: {
         Row: {
           body: string
@@ -105,6 +159,12 @@ export type Database = {
       }
       cases: {
         Row: {
+          amount_recovered_cents: number | null
+          contingency_signature_name: string | null
+          fee_collected_cents: number | null
+          resolution_notes: string | null
+          resolved_at: string | null
+          tenant_costs_cents: number | null
           amount_withheld_cents: number
           contingency_agreed_at: string | null
           contingency_pct: number
@@ -135,6 +195,12 @@ export type Database = {
           withholding_reason: string | null
         }
         Insert: {
+          amount_recovered_cents?: number | null
+          contingency_signature_name?: string | null
+          fee_collected_cents?: number | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          tenant_costs_cents?: number | null
           amount_withheld_cents?: number
           contingency_agreed_at?: string | null
           contingency_pct?: number
@@ -165,6 +231,12 @@ export type Database = {
           withholding_reason?: string | null
         }
         Update: {
+          amount_recovered_cents?: number | null
+          contingency_signature_name?: string | null
+          fee_collected_cents?: number | null
+          resolution_notes?: string | null
+          resolved_at?: string | null
+          tenant_costs_cents?: number | null
           amount_withheld_cents?: number
           contingency_agreed_at?: string | null
           contingency_pct?: number
@@ -204,6 +276,59 @@ export type Database = {
           },
         ]
       }
+      invoices: {
+        Row: {
+          amount_cents: number
+          case_id: string
+          created_at: string
+          due_date: string
+          id: string
+          invoice_number: string
+          notes: string | null
+          paid_at: string | null
+          payment_method: string | null
+          payment_reference: string | null
+          status: string
+          stripe_payment_intent_id: string | null
+        }
+        Insert: {
+          amount_cents: number
+          case_id: string
+          created_at?: string
+          due_date: string
+          id?: string
+          invoice_number: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_reference?: string | null
+          status?: string
+          stripe_payment_intent_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          case_id?: string
+          created_at?: string
+          due_date?: string
+          id?: string
+          invoice_number?: string
+          notes?: string | null
+          paid_at?: string | null
+          payment_method?: string | null
+          payment_reference?: string | null
+          status?: string
+          stripe_payment_intent_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -239,7 +364,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_admin: { Args: never; Returns: boolean }
+      next_invoice_number: { Args: never; Returns: string }
     }
     Enums: {
       action_type: "letter_sent" | "letter_dispatched" | "resolution_reported" | "payment_received"
@@ -253,7 +379,18 @@ export type Database = {
         | "resolved"
         | "closed"
         | "declined"
+        | "awaiting_tenant"
+        | "in_collections"
+        | "dead"
       dispatch_channel: "email" | "sms" | "mail"
+      document_kind:
+        | "lease"
+        | "landlord_correspondence"
+        | "deduction_itemization"
+        | "photo"
+        | "other"
+        | "photo_move_in"
+        | "photo_move_out"
       message_type:
         | "tribune_letter"
         | "tribune_update"
@@ -399,8 +536,20 @@ export const Constants = {
         "resolved",
         "closed",
         "declined",
+        "awaiting_tenant",
+        "in_collections",
+        "dead",
       ],
       dispatch_channel: ["email", "sms", "mail"],
+      document_kind: [
+        "lease",
+        "landlord_correspondence",
+        "deduction_itemization",
+        "photo",
+        "other",
+        "photo_move_in",
+        "photo_move_out",
+      ],
       message_type: [
         "tribune_letter",
         "tribune_update",

@@ -1,9 +1,10 @@
 "use server";
 
-import { addDays, format } from "date-fns";
+import { format } from "date-fns";
+import { invoiceDueDate, recoveryFeeCents, recoveryReportMessage } from "@/lib/invoices";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { MAX_FILE_SIZE_BYTES, ALLOWED_FILE_TYPES, PAYMENT_DUE_DAYS, INTRO_SENT_TITLE } from "@/lib/constants";
+import { MAX_FILE_SIZE_BYTES, ALLOWED_FILE_TYPES, INTRO_SENT_TITLE } from "@/lib/constants";
 import { sendEmail } from "@/lib/email/client";
 import { renderInvoiceEmail } from "@/lib/email/templates/invoice";
 import { renderCaseUpdateEmail } from "@/lib/email/templates/case-update";
@@ -167,21 +168,13 @@ export async function reportRecovery(
 
   if (updateError) return { error: updateError.message };
 
-  await supabase.from("case_actions").insert({
-    case_id: caseId,
-    action_type: "resolution_reported",
-    metadata: {
-      amount_recovered_cents: amountRecoveredCents,
-      notes: notes || null,
-      reported_at: new Date().toISOString(),
-    },
-  });
-
   // ── Invoice ────────────────────────────────────────────────────────────────
+  // The database checks this exact insert for tenant sessions
+  // (20261221_invoices_tenant_insert_guard.sql); keep the math in
+  // src/lib/invoices.ts.
   const contingencyPct: number = caseRow.contingency_pct ?? 15;
-  const feeCents = Math.round(amountRecoveredCents * contingencyPct / 100);
-  const dueDate = addDays(new Date(), PAYMENT_DUE_DAYS);
-  const dueDateIso = format(dueDate, "yyyy-MM-dd");
+  const feeCents = recoveryFeeCents(amountRecoveredCents, contingencyPct);
+  const { date: dueDate, iso: dueDateIso } = invoiceDueDate();
 
   const { data: invoiceNumberRow } = await supabase.rpc("next_invoice_number");
   const invoiceNumber: string = invoiceNumberRow ?? `TRB-${new Date().getFullYear()}-XXXX`;
@@ -193,11 +186,28 @@ export async function reportRecovery(
     status: "pending",
     due_date: dueDateIso,
   });
+  const invoiceCreated = !invoiceError;
 
   if (invoiceError) {
-    console.error("[reportRecovery] Failed to create invoice:", invoiceError);
-    // Don't block resolution — case is already marked resolved
+    // No PII: the Postgres error code only. The case stays resolved; the admin
+    // exception queue lists resolved cases with no invoice (`invoice_missing`).
+    console.error("[reportRecovery] Failed to create invoice:", invoiceError.code);
   }
+
+  await supabase.from("case_actions").insert({
+    case_id: caseId,
+    action_type: "resolution_reported",
+    metadata: {
+      amount_recovered_cents: amountRecoveredCents,
+      notes: notes || null,
+      reported_at: new Date().toISOString(),
+      invoice_created: invoiceCreated,
+    },
+  });
+
+  const message = recoveryReportMessage(invoiceCreated);
+  // Without a saved invoice there is nothing to email; Tribune sends it later.
+  if (!invoiceCreated) return { success: true, message };
 
   // ── Invoice email ──────────────────────────────────────────────────────────
   const { data: profile } = await supabase
@@ -230,7 +240,7 @@ export async function reportRecovery(
     });
   }
 
-  return { success: true };
+  return { success: true, message };
 }
 
 // Tenant confirms they sent the introductory email to their landlord.

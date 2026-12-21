@@ -3,6 +3,27 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-21 — build — fee invoice can't be forged or silently lost (rebuild-ok, backend down)
+- Did: Health: `/api/health` 503 (day 51); CI on `main` green; no open PRs.
+  Took Now #1. New migration `20261221_invoices_tenant_insert_guard.sql` (repo
+  only): tenant-session invoice inserts must match `reportRecovery()` exactly
+  (own resolved case, fee = round(recovered × rate / 100), pending, no payment
+  fields, due in 7 days ±1, one per case under an advisory lock). Rebuild smoke
+  extended: the action's insert passes; wrong/zero amount, paid/waived,
+  paid_at/payment_method/notes, far or same-day due date, unresolved case,
+  another's case, second invoice all denied; admin and service role unaffected.
+  Fails without the migration, passes with it. `reportRecovery()`: a failed
+  insert no longer passes silently (tenant told Tribune will send the invoice
+  separately, `invoice_created: false` on the action row, no invoice email for
+  a nonexistent invoice); admin queue lists resolved cases with no invoice.
+  lint, tsc, 31 suites / 644 tests, build: green.
+- Learned: the admin page loaded only unsettled invoices, so it couldn't tell
+  "no invoice" from "paid"; it now loads all. The admin resolution path still
+  inserts as an admin with the same math (unguarded by design). No browser
+  check: no staging, backend down.
+- Next: Now has nothing buildable while the backend is down; the weekly review
+  queues the next item. Apply both guard migrations right after the restore.
+
 ## 2026-12-21 — review — week of 12-14: #59, #60 shipped; backend still down; invoice-insert gap queued
 - Did: Health: `/api/health` 503 (day 51); CI on `main` green on every run; no
   open PRs to merge. Public pages (/, /guides, the calculator, /moved-out)

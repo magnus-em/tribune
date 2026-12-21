@@ -208,6 +208,7 @@ const EXCEPTION_ORDER: ExceptionKind[] = [
   "landlord_reply",
   "new_intake",
   "invoice_overdue",
+  "invoice_missing",
 ];
 
 function ExceptionQueuePanel({
@@ -311,8 +312,7 @@ export default function AdminPage() {
           .in("message_type", ["landlord_reply", "tribune_letter", "tribune_update"]),
         supabase
           .from("invoices")
-          .select("case_id, status, due_date")
-          .not("status", "in", "(paid,waived)"),
+          .select("case_id, status, due_date"),
       ]);
       setCases(data || []);
       setMessages(msgs || []);

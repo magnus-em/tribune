@@ -1,7 +1,7 @@
 URGENT: backend down since 2026-10-31
 
 `/api/health` still returns 503 (`{"ok":false,"auth":false,"db":false}`) as of
-2026-12-14 (day 44). The restore window ends around 2027-01-29 (~46 days left). Nobody can sign in or start a case, so the build
+2026-12-21 (day 51). The restore window ends around 2027-01-29 (~39 days left). Nobody can sign in or start a case, so the build
 loop has stopped shipping tenant features until this is fixed. Only Magnus can
 restore it (free):
 
@@ -26,6 +26,46 @@ applies it. Unanswered asks never default to yes.
 
 Things only Magnus can physically do (logins, accounts, dashboards) live in
 `ops/SETUP.md`. They're to-dos, not permission requests.
+
+---
+
+## Digest — week of 2026-12-14 (review, 2026-12-21)
+
+**The one thing, eighth week running:** the backend has been down 51 days.
+Nobody can sign in or start a case. Restoring it is free and takes minutes
+(steps in the URGENT block above). About **39 days are left (~2027-01-29)**.
+After that, the fallback is SETUP.md "Plan B" (new free project + re-entering
+every Supabase key in Vercel), which is more of your time, not less.
+
+**Shipped (#59, #60; CI green on `main` for every run, nothing reverted, no
+open PRs).** Two small database PRs, both proven on a throwaway local Postgres
+and applied nowhere:
+- #59 Tenants can no longer edit their own case's status, amounts, fee, or
+  deadline directly; only what their own buttons do (add the landlord's email or
+  forwarding address before the first letter, report a recovery). Needs applying
+  after the restore (SETUP.md "Apply after restore").
+- #60 The code's database types now match the schema. No behavior change.
+Nothing shipped 12-16 → 12-21; build ticks had nothing they're allowed to build.
+
+**Legal changes:** none. #59 is SQL, #60 is types plus three status labels no
+code uses yet; no letter, citation, or deadline/damages math changed.
+
+**Numbers:** none. No read access, and with the backend paused there is nothing
+to count.
+
+**What blocks the first paid recovery, in order:** (1) restore Supabase; (2) the
+rest of SETUP Part A (~20 min); (3) tenants, via E-006. Unchanged since 11-02.
+Queued this week as insurance (BACKLOG Now #1): a tenant can currently write
+their own fee invoice (any amount, or marked paid) straight to the database,
+and if the invoice fails to save, the case still closes with no invoice and
+nobody is told. Both would hit the first paid recovery directly. The fix is
+provable locally, like #59. No reply to the last eight digests. If this file
+isn't reaching you, write one line here saying what would.
+
+**Ask (contacting people), open since 11-02:**
+- **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
+  Recommendation: **yes, right after (1) and (2)**, not before. Free.
+  **Answer:**
 
 ---
 
@@ -65,7 +105,7 @@ saying what is.
 **Ask (contacting people), open since 11-02:**
 - **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
   Recommendation: **yes, right after (1) and (2)**, not before. Free.
-  **Answer:**
+  *(Carried to the 2026-12-21 digest; answer there.)*
 
 ---
 

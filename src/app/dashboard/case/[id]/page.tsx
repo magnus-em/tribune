@@ -232,7 +232,7 @@ export default function CaseDetailPage() {
     } else {
       // No amount in analytics — deposit amounts are PII per project policy.
       trackEvent("recovery_reported");
-      toast.success("Recovery reported. Case marked as resolved.");
+      toast.success(result.message ?? "Recovery reported. Case marked as resolved.");
       loadData();
     }
   }

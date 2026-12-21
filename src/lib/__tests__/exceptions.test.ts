@@ -148,6 +148,32 @@ describe('overdue invoices', () => {
   });
 });
 
+describe('resolved with no invoice', () => {
+  test('a resolved case with no invoice is listed', () => {
+    const q = run([kase({ status: 'resolved' })]);
+    expect(q.invoice_missing).toEqual([
+      { case_id: 'c1', kind: 'invoice_missing', detail: 'Case resolved; no fee invoice on record' },
+    ]);
+  });
+
+  test.each(['pending', 'paid', 'waived', 'overdue'])('a resolved case with a %s invoice is not', (status) => {
+    const q = run([kase({ status: 'resolved' })], [], [{ case_id: 'c1', status, due_date: '2026-11-07' }]);
+    expect(q.invoice_missing).toHaveLength(0);
+  });
+
+  test("another case's invoice doesn't count", () => {
+    const q = run([kase({ status: 'resolved' })], [], [{ case_id: 'c2', status: 'paid', due_date: '2026-11-07' }]);
+    expect(q.invoice_missing.map((i) => i.case_id)).toEqual(['c1']);
+  });
+
+  test.each(['awaiting_landlord', 'closed', 'declined', 'intake_submitted'] as const)(
+    'a %s case with no invoice is not',
+    (status) => {
+      expect(run([kase({ status, statutory_deadline: '2026-01-01' })]).invoice_missing).toHaveLength(0);
+    }
+  );
+});
+
 test('exceptionCount sums every bucket', () => {
   const q = run(
     [kase({ status: 'intake_submitted', statutory_deadline: '2026-11-02' })],

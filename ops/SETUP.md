@@ -13,8 +13,9 @@ Without these, letters and notifications don't send in production.
       2026-10-31: free projects pause after a week without traffic, and while
       paused nobody can sign in. The daily `/api/health` cron keeps it awake from
       now on and emails `ADMIN_EMAIL` if it goes down again. Then run
-      `supabase/migrations/20261214_cases_tenant_update_guard.sql` in the SQL
-      Editor (see "Apply after restore" under Plan B).
+      `supabase/migrations/20261214_cases_tenant_update_guard.sql` and
+      `supabase/migrations/20261221_invoices_tenant_insert_guard.sql` in the SQL
+      Editor, in that order (see "Apply after restore" under Plan B).
 - [ ] **Google sign-in:** Google Cloud console → APIs & Services → OAuth consent
       screen → publishing status **In production**. While it says "Testing",
       only the listed test users can sign in with Google. Email, profile, and
@@ -66,7 +67,8 @@ proves the code's tables, columns, and RLS work (re-run it after any SQL change)
       `20260603_declined_case_flow.sql`,
       `20260611_tenant_recovery_and_message_guard.sql`,
       `20261207_profiles_admin_policy_no_recursion.sql`,
-      `20261214_cases_tenant_update_guard.sql`.
+      `20261214_cases_tenant_update_guard.sql`,
+      `20261221_invoices_tenant_insert_guard.sql`.
 
    This creates the tables, enums, RLS policies, `next_invoice_number()`, and
    the private `case-documents` Storage bucket. It also creates an empty
@@ -101,6 +103,13 @@ only swaps one profiles read policy for an equivalent one.
 change any column of their own case from the browser (status, letter number,
 amounts, fee). It adds a trigger that limits tenants to what their own actions
 write; admins and the server's service role are unaffected.
+
+Then `20261221_invoices_tenant_insert_guard.sql`, the same way. Until it runs, a
+signed-in tenant can write their own fee invoice from the browser: any amount,
+marked paid or waived, or several per case. It adds a trigger that accepts only
+the invoice the recovery report creates (pending, the case's fee on the
+recovered amount, due in 7 days, one per resolved case); admins and the
+service role are unaffected.
 
 ## Part B — makes the loop safer and smarter (free, do when you can)
 

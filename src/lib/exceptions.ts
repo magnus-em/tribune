@@ -17,13 +17,15 @@ export type ExceptionKind =
   | "new_intake"
   | "landlord_reply"
   | "deadline_soon"
-  | "invoice_overdue";
+  | "invoice_overdue"
+  | "invoice_missing";
 
 export const EXCEPTION_LABELS: Record<ExceptionKind, string> = {
   new_intake: "New intakes",
   landlord_reply: "Landlord replies with no follow-up",
   deadline_soon: "Statutory deadline within 3 days",
   invoice_overdue: "Overdue invoices",
+  invoice_missing: "Resolved with no invoice",
 };
 
 export const DEADLINE_WINDOW_DAYS = 3;
@@ -38,6 +40,8 @@ export type ExceptionMessage = Pick<
   "case_id" | "message_type" | "created_at"
 >;
 
+// Pass every invoice, settled ones included: `invoice_missing` needs to know
+// which cases have one at all.
 export interface ExceptionInvoice {
   case_id: string;
   status: string;
@@ -77,6 +81,7 @@ export function buildExceptionQueue(
     landlord_reply: [],
     deadline_soon: [],
     invoice_overdue: [],
+    invoice_missing: [],
   };
 
   const lastReply = new Map<string, number>();
@@ -156,6 +161,19 @@ export function buildExceptionQueue(
             : daysLate > 0
               ? `${plural(daysLate, "day")} past due`
               : "Marked overdue",
+      });
+    }
+  }
+
+  // A resolved case with no invoice means the fee invoice failed to save when
+  // the recovery was reported (reportRecovery() keeps the case resolved).
+  const invoiced = new Set(invoices.map((inv) => inv.case_id));
+  for (const c of cases) {
+    if (c.status === "resolved" && !invoiced.has(c.id)) {
+      queue.invoice_missing.push({
+        case_id: c.id,
+        kind: "invoice_missing",
+        detail: "Case resolved; no fee invoice on record",
       });
     }
   }

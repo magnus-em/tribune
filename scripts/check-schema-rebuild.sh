@@ -167,6 +167,102 @@ else
   echo "  FAIL  tenant UPDATE guard"; echo "$out" | sed 's/^/        /'; FAIL=1
 fi
 
+echo "== Tenant INSERT guard on invoices (20261221_invoices_tenant_insert_guard.sql)"
+INV="$WORK/invoice-guard.sql"
+cat > "$INV" <<'SQL'
+-- Runs after the earlier sections, which committed the tenant (a), admin (b),
+-- and cases c1, c2. Case c3: the tenant's, deposit $1,000, $600 withheld, 15%.
+-- Case c4 belongs to the admin user (stands in for another tenant's case).
+insert into public.cases (id, tenant_id, property_address, landlord_name, lease_start_date,
+  lease_end_date, move_out_date, deposit_amount_cents, amount_withheld_cents,
+  contingency_pct, situation_description, statutory_deadline)
+values
+  ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-00000000000a',
+   'x', 'x', '2026-01-01', '2026-06-30', '2026-06-30', 100000, 60000, 15, 'x', '2026-07-21'),
+  ('00000000-0000-0000-0000-0000000000c4', '00000000-0000-0000-0000-00000000000b',
+   'x', 'x', '2026-01-01', '2026-06-30', '2026-06-30', 100000, 60000, 15, 'x', '2026-07-21');
+update public.cases set status = 'resolved', deposit_returned_cents = 70000
+  where id = '00000000-0000-0000-0000-0000000000c4';
+create function pg_temp.try(sql text) returns text language plpgsql as $$
+declare n int;
+begin
+  execute sql; get diagnostics n = row_count;
+  return case when n = 1 then 'ok' else 'rows=' || n end;
+exception when insufficient_privilege then return 'denied';
+end $$;
+-- The exact insert reportRecovery() makes (fee 4500, pending, today + 7),
+-- optionally with one more column set (extra_col = extra_val).
+create function pg_temp.ins(case_id text, num text, amount int default 4500,
+  extra_col text default null, extra_val text default null) returns text
+language plpgsql as $$
+begin
+  return pg_temp.try(format(
+    'insert into public.invoices (case_id, invoice_number, amount_cents, status, due_date%s) '
+    'values (%L, %L, %s, ''pending'', current_date + 7%s)',
+    coalesce(', ' || extra_col, ''), case_id, num, amount, coalesce(', ' || extra_val, '')));
+end $$;
+do $$
+declare c3 text := '00000000-0000-0000-0000-0000000000c3';
+  c4 text := '00000000-0000-0000-0000-0000000000c4'; r text;
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+  set local role authenticated;
+  -- Denied before the case is resolved.
+  r := pg_temp.ins(c3, 'T-0');
+  if r <> 'denied' then raise exception 'tenant invoice on unresolved case: %', r; end if;
+  -- Recover $300 of the $600 withheld (fee 15% = $45.00).
+  r := pg_temp.try(format('update public.cases set status = ''resolved'', deposit_returned_cents = 70000 where id = %L', c3));
+  if r <> 'ok' then raise exception 'tenant recovery report: %', r; end if;
+  -- Denied: wrong amount, non-pending status, payment fields, due date, someone else's case.
+  r := pg_temp.ins(c3, 'T-1', 4501);
+  if r <> 'denied' then raise exception 'tenant invoice wrong amount: %', r; end if;
+  r := pg_temp.ins(c3, 'T-2', 0);
+  if r <> 'denied' then raise exception 'tenant invoice zero amount: %', r; end if;
+  r := pg_temp.try(format('insert into public.invoices (case_id, invoice_number, amount_cents, status, due_date) values (%L, %L, 4500, %L, current_date + 7)', c3, 'T-3', 'paid'));
+  if r <> 'denied' then raise exception 'tenant invoice status paid: %', r; end if;
+  r := pg_temp.try(format('insert into public.invoices (case_id, invoice_number, amount_cents, status, due_date) values (%L, %L, 4500, %L, current_date + 7)', c3, 'T-4', 'waived'));
+  if r <> 'denied' then raise exception 'tenant invoice status waived: %', r; end if;
+  r := pg_temp.ins(c3, 'T-5', 4500, 'paid_at', 'now()');
+  if r <> 'denied' then raise exception 'tenant invoice paid_at: %', r; end if;
+  r := pg_temp.ins(c3, 'T-6', 4500, 'payment_method', '''venmo''');
+  if r <> 'denied' then raise exception 'tenant invoice payment_method: %', r; end if;
+  r := pg_temp.ins(c3, 'T-7', 4500, 'notes', '''x''');
+  if r <> 'denied' then raise exception 'tenant invoice notes: %', r; end if;
+  r := pg_temp.try(format('insert into public.invoices (case_id, invoice_number, amount_cents, status, due_date) values (%L, %L, 4500, %L, current_date + 365)', c3, 'T-8', 'pending'));
+  if r <> 'denied' then raise exception 'tenant invoice far due date: %', r; end if;
+  r := pg_temp.try(format('insert into public.invoices (case_id, invoice_number, amount_cents, status, due_date) values (%L, %L, 4500, %L, current_date)', c3, 'T-9', 'pending'));
+  if r <> 'denied' then raise exception 'tenant invoice due today: %', r; end if;
+  r := pg_temp.ins(c4, 'T-10');
+  if r <> 'denied' then raise exception 'tenant invoice on another tenant''s case: %', r; end if;
+  -- Allowed: the action's exact insert.
+  r := pg_temp.ins(c3, 'T-11');
+  if r <> 'ok' then raise exception 'tenant reportRecovery() invoice: %', r; end if;
+  -- Denied: a second invoice on the same case.
+  r := pg_temp.ins(c3, 'T-12');
+  if r <> 'denied' then raise exception 'tenant second invoice: %', r; end if;
+  reset role;
+
+  -- The admin is unaffected: any amount/status, and a second invoice.
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+  set local role authenticated;
+  r := pg_temp.try(format('insert into public.invoices (case_id, invoice_number, amount_cents, status, due_date, paid_at) values (%L, %L, 1, %L, current_date, now())', c3, 'A-1', 'paid'));
+  if r <> 'ok' then raise exception 'admin invoice insert: %', r; end if;
+  reset role;
+
+  -- The service role (no auth.uid()) is unaffected.
+  perform set_config('request.jwt.claim.sub', '', true);
+  set local role service_role;
+  r := pg_temp.try(format('insert into public.invoices (case_id, invoice_number, amount_cents, status, due_date) values (%L, %L, 99, %L, current_date)', c4, 'S-1', 'waived'));
+  if r <> 'ok' then raise exception 'service-role invoice insert: %', r; end if;
+  reset role;
+end $$;
+SQL
+if out="$(as_pg "${PSQL[@]}" -1 -f "$INV" 2>&1)"; then
+  echo "  ok    tenant: reportRecovery()'s invoice allowed; wrong amount/status/payment fields/due date, unresolved case, other's case, second invoice denied; admin and service role unaffected"
+else
+  echo "  FAIL  invoice INSERT guard"; echo "$out" | sed 's/^/        /'; FAIL=1
+fi
+
 echo "== Diff against src/lib/types/supabase.ts"
 DB_JSON="$WORK/db.json"
 as_pg "${PSQL[@]}" -At -c "

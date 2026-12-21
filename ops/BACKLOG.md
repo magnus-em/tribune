@@ -18,24 +18,56 @@ what brings them in or makes the site trustworthy to them. On 10-31 the Supabase
 found paused, so nobody could sign in, and the loop hadn't noticed (see LOOP.md,
 health check).
 
-**Review 2026-12-14: the blocker still isn't code** (unchanged since 11-02). In order, what stands
+**Review 2026-12-21: the blocker still isn't code** (unchanged since 11-02). In order, what stands
 between today and the first paid recovery:
 - blocked: Magnus — restore the Supabase project (SETUP Part A, first item).
-  `/api/health` 503 since 2026-10-31 (day 44 on 12-14). Supabase's restore window
-  for a paused free project is about 90 days (~2027-01-29).
+  `/api/health` 503 since 2026-10-31 (day 51 on 12-21). Supabase's restore window
+  for a paused free project is about 90 days (~2027-01-29, ~39 days left).
 - blocked: Magnus — rest of SETUP Part A (Google OAuth "In production", Resend
   SMTP in Supabase, Vercel env vars incl. `CRON_SECRET` and
   `SUPABASE_SERVICE_ROLE_KEY`). Without them sign-up emails, letters, and
   notifications don't send.
 - 🔴 Magnus posts `ops/outreach/posts.md`, after the two items above (see digest).
 
-Every tenant-facing screen now states the deadline from the tenant's
-forwarding-notice answer (#47–#55), and the repo SQL is proven to rebuild the
-database (`scripts/check-schema-rebuild.sh`, SETUP.md "Plan B", 12-07). Review
-12-14 queued two `rebuild-ok` items from Next; both shipped (#59, 12-15 types).
-Nothing buildable is left while the backend is down: build ticks end early.
+Every tenant-facing screen states the deadline from the tenant's
+forwarding-notice answer (#47–#55); the repo SQL rebuilds the database
+(`scripts/check-schema-rebuild.sh`, re-run 12-21: PASS); tenants can change
+only their own actions' columns on `cases` (#59); the types match the schema (#60).
 
-1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. `rebuild-ok` **The fee invoice can't be forged or silently lost.** Found in
+   review 12-21 (flagged in the 12-14 build entry). `reportRecovery()`
+   (`src/app/dashboard/case/[id]/actions.ts`) inserts the invoice under the
+   tenant session, and the RLS insert policy in `20260418_invoices.sql` only
+   checks case ownership. So a tenant can insert an invoice with any
+   `amount_cents`, `status = 'paid'`/`'waived'`, `paid_at`, or due date, or
+   several per case (the one-per-case check is app-side and racy). This is the
+   invoice for the first paid recovery. Slice:
+   - New migration (repo only): `BEFORE INSERT` trigger on `invoices` that, for
+     a non-admin `auth.uid()` (service role and admins unaffected), requires
+     the case to be the tenant's and `resolved`, no other invoice on the case,
+     `status = 'pending'`, `paid_at`/`payment_method`/`payment_reference`/
+     `notes`/`stripe_payment_intent_id` null, `due_date` = today + the app's
+     `PAYMENT_DUE_DAYS` (check the constant; allow ±1 day for the UTC/New York
+     boundary), and `amount_cents` = round((`deposit_returned_cents` −
+     (`deposit_amount_cents` − `amount_withheld_cents`)) × `contingency_pct` /
+     100), the same math as the action (Math.round, half-up). Raise 42501
+     otherwise. Don't change the fee rate or any existing row.
+   - Extend `scripts/check-schema-rebuild.sh`'s smoke: the action's exact
+     insert passes; wrong amount, non-pending status, paid fields, second
+     invoice, unresolved case, other tenant's case all fail; admin unaffected.
+     Must fail without the migration.
+   - In `reportRecovery()`, a failed invoice insert is today only
+     `console.error`'d and the case stays resolved with no invoice. Make it
+     visible without PII: return a tenant message in Tribune voice that the
+     recovery is recorded and Tribune will send the invoice separately, and
+     write a `case_actions` row (existing enum value only; no migration for an
+     enum) so the admin exception queue can surface it. Unit-test if the logic
+     moves into a pure helper. If that needs more than a small change, split it
+     into its own item.
+   - SETUP.md: add the migration to Plan B order and "Apply after restore".
+   Not ⚖️: the fee rate and math stay as they are; this only enforces them.
+
+2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
@@ -88,6 +120,8 @@ Nothing buildable is left while the backend is down: build ticks end early.
   classification (🔴 if it needs a paid API)
 
 ## Done
+
+- 2026-12-21 — Review: queued the invoice-insert guard as `rebuild-ok` Now #1.
 
 - 2026-12-15 — `rebuild-ok` `src/lib/types/supabase.ts` matches the schema:
   added `invoices`, `case_documents` (incl. `description`), the six resolution

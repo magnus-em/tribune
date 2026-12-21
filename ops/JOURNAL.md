@@ -3,6 +3,23 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-21 — review — week of 12-14: #59, #60 shipped; backend still down; invoice-insert gap queued
+- Did: Health: `/api/health` 503 (day 51); CI on `main` green on every run; no
+  open PRs to merge. Public pages (/, /guides, the calculator, /moved-out)
+  return 200. Re-ran `scripts/check-schema-rebuild.sh`: PASS. Metrics: no read
+  access, noted in METRICS.md. Reviewed #59 (tenant UPDATE guard) and #60
+  (types): both fit `rebuild-ok`; neither is legal content. PLAN §1 updated.
+  Queued `rebuild-ok` Now #1: guard tenant-session invoice inserts (RLS checks
+  only ownership, so amount/status/paid fields are tenant-chosen) and stop a
+  failed insert from closing a case silently with no invoice. Digest at the top
+  of ESCALATIONS.md; E-006 carried. No answered escalations to close. No legal
+  changes this week.
+- Learned: `reportRecovery()` resolves the case before inserting the invoice
+  and swallows an insert error, so the first paid recovery could end with no
+  invoice and nobody told. No reply to eight digests; ~39 days left in the
+  restore window. Push notification sent again.
+- Next: build ticks take Now #1 (invoice guard), one PR a day.
+
 ## 2026-12-15 — build — types match the schema (rebuild-ok, backend down)
 - Did: `/api/health` 503 (day 45); no open PRs. Took BACKLOG Now #1. Added to
   `src/lib/types/supabase.ts`, from the migrations: `invoices`,

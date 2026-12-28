@@ -6,22 +6,13 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { scan } from "./scan-code.mjs";
+import { parseTypes } from "./types-parse.mjs";
 
 const [dbPath, typesPath] = process.argv.slice(2);
 const db = JSON.parse(readFileSync(dbPath, "utf8"));
 const src = readFileSync(typesPath, "utf8");
 
-const pub = src.slice(src.indexOf("public: {"), src.indexOf("CompositeTypes"));
-const tablesSrc = pub.slice(pub.indexOf("Tables: {"), pub.indexOf("Views: {"));
-const enumsSrc = pub.slice(pub.indexOf("Enums: {"));
-
-const types = { tables: {}, enums: {} };
-for (const m of tablesSrc.matchAll(/\n {6}(\w+): \{\s*Row: \{([^}]*)\}/g)) {
-  types.tables[m[1]] = [...m[2].matchAll(/^\s*(\w+)\??:/gm)].map((c) => c[1]);
-}
-for (const m of enumsSrc.matchAll(/\n {6}(\w+):([^]*?)(?=\n {6}\w+:|\n {4}\})/g)) {
-  types.enums[m[1]] = [...m[2].matchAll(/"([^"]+)"/g)].map((v) => v[1]);
-}
+const types = parseTypes(src);
 
 let errors = 0;
 const err = (s) => { errors++; console.log(`  MISSING  ${s}`); };

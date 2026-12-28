@@ -12,10 +12,17 @@ Without these, letters and notifications don't send in production.
       Supabase → project `tribune` → **Restore project**. Found paused on
       2026-10-31: free projects pause after a week without traffic, and while
       paused nobody can sign in. The daily `/api/health` cron keeps it awake from
-      now on and emails `ADMIN_EMAIL` if it goes down again. Then run
-      `supabase/migrations/20261214_cases_tenant_update_guard.sql` and
-      `supabase/migrations/20261221_invoices_tenant_insert_guard.sql` in the SQL
-      Editor, in that order (see "Apply after restore" under Plan B).
+      now on and emails `ADMIN_EMAIL` if it goes down again. Then bring the
+      database up to the code: SQL Editor → paste all of
+      `supabase/checks/after_restore.sql` → Run. It only reads the catalog (no
+      writes, no table rows). Each row is `ok` or `MISSING`; MISSING rows come
+      first and name the repo file that adds them. Paste and run every file it
+      names (whole file, in filename order), then run the check again until
+      every row is `ok`. Expect at least the two guards
+      (`20261214_cases_tenant_update_guard.sql`,
+      `20261221_invoices_tenant_insert_guard.sql`; see "Apply after restore"
+      under Plan B). If a MISSING row names `supabase/schema.sql`, don't run
+      that file on the restored database; leave a line in ESCALATIONS.md.
 - [ ] **Google sign-in:** Google Cloud console → APIs & Services → OAuth consent
       screen → publishing status **In production**. While it says "Testing",
       only the listed test users can sign in with Google. Email, profile, and

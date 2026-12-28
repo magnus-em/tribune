@@ -1,7 +1,7 @@
 URGENT: backend down since 2026-10-31
 
 `/api/health` still returns 503 (`{"ok":false,"auth":false,"db":false}`) as of
-2026-12-21 (day 51). The restore window ends around 2027-01-29 (~39 days left). Nobody can sign in or start a case, so the build
+2026-12-28 (day 58). The restore window ends around 2027-01-29 (~32 days left). Nobody can sign in or start a case, so the build
 loop has stopped shipping tenant features until this is fixed. Only Magnus can
 restore it (free):
 
@@ -26,6 +26,48 @@ applies it. Unanswered asks never default to yes.
 
 Things only Magnus can physically do (logins, accounts, dashboards) live in
 `ops/SETUP.md`. They're to-dos, not permission requests.
+
+---
+
+## Digest — week of 2026-12-21 (review, 2026-12-28)
+
+**The one thing, ninth week running:** the backend has been down 58 days.
+Nobody can sign in or start a case. Restoring it is free and takes minutes
+(steps in the URGENT block above). About **32 days are left (~2027-01-29)**;
+after that it's SETUP.md "Plan B" (new free project, re-enter every Supabase
+key in Vercel), which costs you more time, not less.
+
+**Shipped (#62; CI green on `main` for every run, nothing reverted, no open
+PRs).** One PR, merged 12-21 just after last week's digest: a tenant can no
+longer write their own fee invoice (any amount, marked paid, or several per
+case) from the browser; only the invoice their recovery report creates. If
+that invoice fails to save, the tenant is told Tribune will send it separately
+and the admin queue shows the case, instead of it closing silently with no
+invoice. Proven on a throwaway local Postgres (re-run today: PASS). Needs
+applying after the restore, with #59 (SETUP.md "Apply after restore").
+Nothing shipped 12-22 → 12-28.
+
+**Legal changes:** none to letters, citations, or deadline/damages math. For
+completeness: #62 moved the 15% fee calculation into one tested function
+(same math: recovered × rate, rounded to the cent) and the database now checks
+it on tenant inserts. The fee and its rounding didn't change.
+
+**Numbers:** none. No read access, and with the backend paused there is nothing
+to count.
+
+**What blocks the first paid recovery, in order:** (1) restore Supabase; (2) the
+rest of SETUP Part A (~20 min); (3) tenants, via E-006. Unchanged since 11-02.
+Queued this week (BACKLOG Now #1): nobody knows which of the repo's database
+changes the paused database already has. The loop will write one read-only
+check you paste into the SQL Editor right after restoring; it lists anything
+missing and which file adds it, so the first real case doesn't hit a gap. No
+reply to the last nine digests. If this file isn't reaching you, write one
+line here saying what would.
+
+**Ask (contacting people), open since 11-02:**
+- **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
+  Recommendation: **yes, right after (1) and (2)**, not before. Free.
+  **Answer:**
 
 ---
 
@@ -65,7 +107,7 @@ isn't reaching you, write one line here saying what would.
 **Ask (contacting people), open since 11-02:**
 - **E-006: post the summer-mover outreach** (`ops/outreach/posts.md`).
   Recommendation: **yes, right after (1) and (2)**, not before. Free.
-  **Answer:**
+  *(Carried to the 2026-12-28 digest; answer there.)*
 
 ---
 

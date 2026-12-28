@@ -37,12 +37,12 @@ This file is the agent's north star. Every loop tick reads it first.
 
 ---
 
-## 1. Where things stand (verified 2026-12-21)
+## 1. Where things stand (verified 2026-12-28)
 
 | Area | State |
 |---|---|
-| Prod | **Backend down since 2026-10-31** (still 503 on 12-21, day 51). Supabase's restore window for a paused free project is ~90 days (~2027-01-29, about 39 days left). The DB held only test data (wiped 2026-06-03) before the pause, so if the window lapses a fresh free project loses no real cases, but it needs Magnus to create it and re-enter every Supabase key in Vercel. The repo SQL is proven to rebuild the schema on an empty Postgres (`scripts/check-schema-rebuild.sh`, #57, re-run 12-21: PASS; SETUP.md "Plan B"). Tenants can change only their own actions' columns on `cases` (#59, repo only: apply after restore); `supabase.ts` matches the schema (#60). The Supabase project is paused; `/api/health` returns 503 (`auth` and `db` false). Nobody can sign in or start a case. Only Magnus can restore it (SETUP Part A, first item). The static homepage still loads. |
-| Product | Built end to end on `main` but not yet deployed or exercised on a real case: intake with residential question, auto-triage, tenant approve-and-send for Letters 1–3, follow-up cron and reminder, landlord-reply panel, admin exception queue, `/moved-out`, five CT deposit guides and a `/guides` index, the `/tools/deposit-deadline` calculator, SEO basics, daily `/api/health` keep-alive. The public pages are live and return 200 (checked 12-21); deploys still work. Letters 1–3, triage, intake, the case page, the dashboard list, and the sidebar now use the deadline from the tenant's forwarding-notice answer (#47–#55); a letter can't be prepared until it's answered. |
+| Prod | **Backend down since 2026-10-31** (still 503 on 12-28, day 58). Supabase's restore window for a paused free project is ~90 days (~2027-01-29, about 32 days left). The DB held only test data (wiped 2026-06-03) before the pause, so if the window lapses a fresh free project loses no real cases, but it needs Magnus to create it and re-enter every Supabase key in Vercel. The repo SQL is proven to rebuild the schema on an empty Postgres (`scripts/check-schema-rebuild.sh`, #57, re-run 12-28: PASS; SETUP.md "Plan B"). Tenants can change only their own actions' columns on `cases` (#59) and can create only the invoice their recovery report makes, with a failed invoice surfaced instead of lost (#62); both are repo only, apply after restore. `supabase.ts` matches the schema (#60). The Supabase project is paused; `/api/health` returns 503 (`auth` and `db` false). Nobody can sign in or start a case. Only Magnus can restore it (SETUP Part A, first item). The static homepage still loads. |
+| Product | Built end to end on `main` but not yet deployed or exercised on a real case: intake with residential question, auto-triage, tenant approve-and-send for Letters 1–3, follow-up cron and reminder, landlord-reply panel, admin exception queue, `/moved-out`, five CT deposit guides and a `/guides` index, the `/tools/deposit-deadline` calculator, SEO basics, daily `/api/health` keep-alive. The public pages are live and return 200 (checked 12-28); deploys still work. Letters 1–3, triage, intake, the case page, the dashboard list, and the sidebar now use the deadline from the tenant's forwarding-notice answer (#47–#55); a letter can't be prepared until it's answered. |
 | Inbound email | `reply.usetribune.org` MX → Resend inbound. **Unverified:** Resend webhook and `RESEND_WEBHOOK_SECRET` in Vercel. |
 | Prod env vars | **Unknown.** SETUP Part A not done (Resend, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, Google OAuth publishing, Supabase SMTP). |
 | Real usage | **Unknown.** No read-only role yet; with the backend paused there is none. |
@@ -53,11 +53,12 @@ This file is the agent's north star. Every loop tick reads it first.
 **What blocks the first paid recovery, in order:** (1) restore the Supabase
 project; (2) the rest of SETUP Part A so sign-up, letters, and notifications
 actually send; (3) tenants: Magnus posts the drafted outreach. Unchanged
-11-02 → 12-21: no setup item done, E-006 unanswered, no reply to eight digests.
-Code isn't the bottleneck. #59 and #60 shipped 12-14/12-15; nothing since.
-One `rebuild-ok` item is queued because it sits on the money path of that
-first recovery: the tenant-session invoice insert accepts any amount or status,
-and a failed insert closes the case with no invoice and no alert (BACKLOG Now #1).
+11-02 → 12-28: no setup item done, E-006 unanswered, no reply to nine digests.
+Code isn't the bottleneck. #62 (invoice guard) shipped 12-21; nothing since.
+Nobody knows which repo migrations the paused prod database already has, so
+the first case after the restore could hit a missing one. Queued as
+`rebuild-ok` Now #1: one read-only SQL check Magnus pastes after the restore
+that lists what's missing, so the restore ends with a known schema.
 
 ---
 

@@ -3,6 +3,21 @@
 Newest first. One entry per tick. Counts only — no names, emails, addresses, or
 per-case amounts.
 
+## 2026-12-28 — review — week of 12-21: #62 shipped, then nothing buildable; backend still down; post-restore schema check queued
+- Did: Health: `/api/health` 503 (day 58); CI on `main` green on every run; no
+  open PRs to merge. Re-ran `scripts/check-schema-rebuild.sh`: PASS. Reviewed
+  #62 (invoice insert guard, failed-invoice surfacing): same fee math, moved to
+  `src/lib/invoices.ts`; not a letter/citation/deadline change. Metrics: no
+  read access, noted in METRICS.md. PLAN §1 updated. Queued `rebuild-ok` Now
+  #1: a read-only post-restore SQL check listing what prod lacks. Digest at the
+  top of ESCALATIONS.md; E-006 carried. No answered escalations to close.
+- Learned: SETUP's "apply after restore" names only the two guards; whether the
+  paused DB has `20261207_profiles_admin_policy_no_recursion.sql` (or anything
+  else) is unknown, so a restore could still leave the first case on a broken
+  schema. No reply to nine digests; ~32 days left in the restore window. Push
+  notification sent again.
+- Next: build ticks take Now #1, one PR a day.
+
 ## 2026-12-21 — build — fee invoice can't be forged or silently lost (rebuild-ok, backend down)
 - Did: Health: `/api/health` 503 (day 51); CI on `main` green; no open PRs.
   Took Now #1. New migration `20261221_invoices_tenant_insert_guard.sql` (repo

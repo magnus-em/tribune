@@ -18,11 +18,11 @@ what brings them in or makes the site trustworthy to them. On 10-31 the Supabase
 found paused, so nobody could sign in, and the loop hadn't noticed (see LOOP.md,
 health check).
 
-**Review 2026-12-21: the blocker still isn't code** (unchanged since 11-02). In order, what stands
+**Review 2026-12-28: the blocker still isn't code** (unchanged since 11-02). In order, what stands
 between today and the first paid recovery:
 - blocked: Magnus — restore the Supabase project (SETUP Part A, first item).
-  `/api/health` 503 since 2026-10-31 (day 51 on 12-21). Supabase's restore window
-  for a paused free project is about 90 days (~2027-01-29, ~39 days left).
+  `/api/health` 503 since 2026-10-31 (day 58 on 12-28). Supabase's restore window
+  for a paused free project is about 90 days (~2027-01-29, ~32 days left).
 - blocked: Magnus — rest of SETUP Part A (Google OAuth "In production", Resend
   SMTP in Supabase, Vercel env vars incl. `CRON_SECRET` and
   `SUPABASE_SERVICE_ROLE_KEY`). Without them sign-up emails, letters, and
@@ -31,14 +31,24 @@ between today and the first paid recovery:
 
 Every tenant-facing screen states the deadline from the tenant's
 forwarding-notice answer (#47–#55); the repo SQL rebuilds the database
-(`scripts/check-schema-rebuild.sh`, re-run 12-21: PASS); tenants can change
+(`scripts/check-schema-rebuild.sh`, re-run 12-28: PASS); tenants can change
 only their own actions' columns on `cases` (#59); the types match the schema (#60);
-tenants can create only the invoice their recovery report makes (12-21).
+tenants can create only the invoice their recovery report makes (#62).
 
-Nothing `rebuild-ok`, `test-ok`, or `static-ok` is queued. While the backend is
-down, build ticks end without a PR until the weekly review queues something.
-
-1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. `rebuild-ok` **Post-restore schema check (review 2026-12-28).** Nobody knows
+   which repo migrations the paused prod database already has (SETUP lists only
+   the two guards; `20261207_profiles_admin_policy_no_recursion.sql` and anything
+   applied by hand before 10-31 are unknown). Write `supabase/checks/after_restore.sql`:
+   one **read-only** query (catalog lookups only, no writes, no PII, no row
+   counts) returning one row per thing the code needs — each table/column/enum
+   value in `src/lib/types/supabase.ts`, the functions (`is_admin`,
+   `next_invoice_number`, both guard functions), both guard triggers, and the
+   non-recursive profiles admin policy — with `ok` / `MISSING` and the migration
+   file that adds it. Prove it in `scripts/check-schema-rebuild.sh`: all `ok` on
+   the full rebuild; the guard rows `MISSING` when the two guard migrations are
+   left out. SETUP Part A first item: "paste it, run it, apply every file it
+   names, run it again until all ok." No new screens or flows; touches no remote DB.
+2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.

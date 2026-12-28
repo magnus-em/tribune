@@ -4,6 +4,8 @@
 # points at a remote database. See ops/SETUP.md, "Plan B: fresh Supabase project".
 #
 #   scripts/check-schema-rebuild.sh            # schema.sql, then every migration
+#   scripts/check-schema-rebuild.sh --write-after-restore
+#       # also rewrites supabase/checks/after_restore.sql from the rebuild
 #
 # Steps: start a temp Postgres 16, load Supabase stand-ins
 # (scripts/schema-rebuild/supabase-stubs.sql), apply schema.sql and each
@@ -11,12 +13,18 @@
 # as the `authenticated` role, then diff tables/columns/enums against
 # src/lib/types/supabase.ts. Exits non-zero on any SQL error, smoke failure, or
 # a column/enum value the types (and so the code) expect but the rebuild lacks.
+# Last, proves supabase/checks/after_restore.sql: it is current (regenerated
+# from this rebuild), read-only, all `ok` on the full rebuild, and reports
+# exactly the guard migrations' rows MISSING on a rebuild without them.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PG_BIN="${PG_BIN:-/usr/lib/postgresql/16/bin}"
 PORT="${PGPORT_REBUILD:-54329}"
 WORK="$(mktemp -d)"
+WRITE_AFTER_RESTORE=0
+[ "${1:-}" = "--write-after-restore" ] && WRITE_AFTER_RESTORE=1
+AFTER_RESTORE="$ROOT/supabase/checks/after_restore.sql"
 DATA="$WORK/data"
 FAIL=0
 
@@ -25,7 +33,7 @@ as_pg() {
 }
 cleanup() {
   as_pg "$PG_BIN/pg_ctl" -D "$DATA" -m immediate stop >/dev/null 2>&1 || true
-  rm -rf "$WORK"
+  [ -n "${KEEP_WORK:-}" ] && echo "kept $WORK" || rm -rf "$WORK"
 }
 trap cleanup EXIT
 
@@ -35,11 +43,28 @@ as_pg "$PG_BIN/pg_ctl" -D "$DATA" -l "$WORK/pg.log" -w \
   -o "-p $PORT -k $WORK -c listen_addresses=''" start >/dev/null || { cat "$WORK/pg.log"; exit 2; }
 
 PSQL=("$PG_BIN/psql" -h "$WORK" -p "$PORT" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1)
+# Same, but every transaction is read-only: proves after_restore.sql writes nothing.
+psql_ro() { local db="$1"; shift
+  as_pg env PGOPTIONS="-c default_transaction_read_only=on" \
+    "$PG_BIN/psql" -h "$WORK" -p "$PORT" -U postgres -d "$db" -X -q -v ON_ERROR_STOP=1 -At -F'|' "$@"; }
 
+PROBE="$WORK/probe.sql"
+STEPS="$WORK/steps.tsv"
+: > "$STEPS"
+node "$ROOT/scripts/schema-rebuild/after-restore.mjs" probe "$ROOT/src/lib/types/supabase.ts" > "$PROBE" \
+  || { echo "after-restore probe generation failed"; exit 2; }
+
+# After each repo file, record which after-restore items exist (that file's
+# apply_file attribution). Stubs aren't a repo file Magnus would apply.
 apply() {
-  local f="$1"
+  local f="$1" n
   if out="$(as_pg "${PSQL[@]}" -1 -f "$f" 2>&1)"; then
     echo "  ok    ${f#$ROOT/}"
+    if [ "${f#$ROOT/scripts/}" = "$f" ]; then
+      n="$(wc -l < "$STEPS")"
+      psql_ro postgres -f "$PROBE" > "$WORK/probe-$n.txt" 2>&1 || { echo "  FAIL  probe after ${f#$ROOT/}"; FAIL=1; }
+      printf '%s\t%s\n' "${f#$ROOT/}" "$WORK/probe-$n.txt" >> "$STEPS"
+    fi
   else
     echo "  FAIL  ${f#$ROOT/}"
     echo "$out" | sed 's/^/        /'
@@ -277,6 +302,67 @@ as_pg "${PSQL[@]}" -At -c "
         join pg_namespace n on n.oid = t.typnamespace and n.nspname = 'public'
         group by t.typname) e))" > "$DB_JSON" 2>&1
 node "$ROOT/scripts/schema-rebuild/compare-types.mjs" "$DB_JSON" "$ROOT/src/lib/types/supabase.ts" || FAIL=1
+
+echo "== After-restore check (supabase/checks/after_restore.sql)"
+GEN="$WORK/after_restore.sql"
+if node "$ROOT/scripts/schema-rebuild/after-restore.mjs" write "$ROOT/src/lib/types/supabase.ts" "$STEPS" "$GEN"; then
+  if [ "$WRITE_AFTER_RESTORE" = 1 ]; then
+    mkdir -p "$(dirname "$AFTER_RESTORE")"; cp "$GEN" "$AFTER_RESTORE"
+    echo "  wrote supabase/checks/after_restore.sql"
+  fi
+  if diff -u "$AFTER_RESTORE" "$GEN" > "$WORK/ar.diff" 2>&1; then
+    echo "  ok    current (matches what this rebuild generates)"
+  else
+    echo "  FAIL  stale: run scripts/check-schema-rebuild.sh --write-after-restore"
+    head -40 "$WORK/ar.diff" | sed 's/^/        /'; FAIL=1
+  fi
+else
+  echo "  FAIL  generating after_restore.sql"; FAIL=1
+fi
+
+if [ -f "$AFTER_RESTORE" ]; then
+  # Full rebuild: every row ok, in a read-only session.
+  if out="$(psql_ro postgres -f "$AFTER_RESTORE" 2>&1)"; then
+    total="$(printf '%s\n' "$out" | grep -c .)"
+    missing="$(printf '%s\n' "$out" | grep -v '^ok|' | grep -c .)"
+    if [ "$total" -gt 0 ] && [ "$missing" = 0 ]; then
+      echo "  ok    full rebuild: all $total rows ok (read-only session)"
+    else
+      echo "  FAIL  full rebuild: $missing of $total rows not ok"
+      printf '%s\n' "$out" | grep -v '^ok|' | sed 's/^/        /'; FAIL=1
+    fi
+  else
+    echo "  FAIL  after_restore.sql errored (read-only session)"; echo "$out" | sed 's/^/        /'; FAIL=1
+  fi
+
+  # A database like the paused one may be: everything up to 20261207, neither
+  # guard migration. The check must report exactly the guards' rows MISSING,
+  # each naming its file.
+  LEFT_OUT="supabase/migrations/20261214_cases_tenant_update_guard.sql supabase/migrations/20261221_invoices_tenant_insert_guard.sql"
+  as_pg "${PSQL[@]}" -c "create database partial" >/dev/null
+  pfail=0
+  for f in "$ROOT/scripts/schema-rebuild/supabase-stubs.sql" "$ROOT/supabase/schema.sql" \
+           $(ls "$ROOT"/supabase/migrations/*.sql | sort); do
+    case " $LEFT_OUT " in *" ${f#$ROOT/} "*) continue ;; esac
+    as_pg "$PG_BIN/psql" -h "$WORK" -p "$PORT" -U postgres -d partial -X -q -v ON_ERROR_STOP=1 -1 -f "$f" >/dev/null 2>&1 \
+      || { echo "  FAIL  partial rebuild: ${f#$ROOT/}"; pfail=1; }
+  done
+  if out="$(psql_ro partial -f "$AFTER_RESTORE" 2>&1)" && [ "$pfail" = 0 ]; then
+    got="$(printf '%s\n' "$out" | grep '^MISSING|' | sort)"
+    want="$(grep -E "^  \('[^']+', +'[^']+', '($(echo $LEFT_OUT | tr ' ' '|'))'\)" "$AFTER_RESTORE" \
+      | sed -E "s/^  \('([^']+)', +'([^']+)', '([^']+)'\),?$/MISSING|\1|\2|\3/" | sort)"
+    if [ -n "$want" ] && [ "$got" = "$want" ]; then
+      echo "  ok    without the two guard migrations: exactly their $(printf '%s\n' "$want" | grep -c .) rows MISSING, each naming its file"
+      printf '%s\n' "$got" | sed 's/^/          /'
+    else
+      echo "  FAIL  without the guard migrations, MISSING rows differ"
+      echo "        expected:"; printf '%s\n' "$want" | sed 's/^/          /'
+      echo "        got:"; printf '%s\n' "$got" | sed 's/^/          /'; FAIL=1
+    fi
+  else
+    echo "  FAIL  partial rebuild check"; echo "$out" | sed 's/^/        /'; FAIL=1
+  fi
+fi
 
 echo
 if [ "$FAIL" = 0 ]; then echo "PASS: the repo SQL rebuilds a schema the code can use."; else echo "FAIL: see above."; fi

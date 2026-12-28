@@ -4,9 +4,15 @@
 -- this, and the real versions are richer.
 
 -- Roles PostgREST switches into.
-create role anon nologin;
-create role authenticated nologin;
-create role service_role nologin bypassrls;
+-- Roles are cluster-wide; the script builds a second database in the same
+-- cluster, so create them only once.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then
+    create role anon nologin;
+    create role authenticated nologin;
+    create role service_role nologin bypassrls;
+  end if;
+end $$;
 
 -- Supabase grants the API roles access to public objects by default; RLS is
 -- what restricts them.

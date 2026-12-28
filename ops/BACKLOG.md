@@ -33,22 +33,11 @@ Every tenant-facing screen states the deadline from the tenant's
 forwarding-notice answer (#47–#55); the repo SQL rebuilds the database
 (`scripts/check-schema-rebuild.sh`, re-run 12-28: PASS); tenants can change
 only their own actions' columns on `cases` (#59); the types match the schema (#60);
-tenants can create only the invoice their recovery report makes (#62).
+tenants can create only the invoice their recovery report makes (#62); one
+read-only check tells Magnus which repo migrations the restored database lacks
+(`supabase/checks/after_restore.sql`).
 
-1. `rebuild-ok` **Post-restore schema check (review 2026-12-28).** Nobody knows
-   which repo migrations the paused prod database already has (SETUP lists only
-   the two guards; `20261207_profiles_admin_policy_no_recursion.sql` and anything
-   applied by hand before 10-31 are unknown). Write `supabase/checks/after_restore.sql`:
-   one **read-only** query (catalog lookups only, no writes, no PII, no row
-   counts) returning one row per thing the code needs — each table/column/enum
-   value in `src/lib/types/supabase.ts`, the functions (`is_admin`,
-   `next_invoice_number`, both guard functions), both guard triggers, and the
-   non-recursive profiles admin policy — with `ok` / `MISSING` and the migration
-   file that adds it. Prove it in `scripts/check-schema-rebuild.sh`: all `ok` on
-   the full rebuild; the guard rows `MISSING` when the two guard migrations are
-   left out. SETUP Part A first item: "paste it, run it, apply every file it
-   names, run it again until all ok." No new screens or flows; touches no remote DB.
-2. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
+1. Guide pages: **done for now.** Five guides, the calculator, and the `/guides`
    index cover the verified § 47a-21(d) text. An interest guide waits on a
    verified interest rate. City pages wait on something city-specific to say.
    Don't add more topic pages from the same text.
@@ -101,6 +90,22 @@ tenants can create only the invoice their recovery report makes (#62).
   classification (🔴 if it needs a paid API)
 
 ## Done
+
+- 2026-12-28 — `rebuild-ok` Post-restore schema check.
+  `supabase/checks/after_restore.sql`: one read-only SELECT over the system
+  catalogs (no writes, no table rows, no PII), 130 rows, each `ok`/`MISSING`
+  with the repo file that adds it: every table and column in `supabase.ts` and
+  the code's `.from()` chains, every enum value, the six functions
+  (`is_admin` also checked SECURITY DEFINER), five triggers (incl. both
+  guards), and the profiles admin policy going through `is_admin()`. Generated
+  by `scripts/schema-rebuild/after-restore.mjs`; each row's file is learned by
+  running the probe after every file of the rebuild.
+  `scripts/check-schema-rebuild.sh` now proves it: current (fails if stale;
+  `--write-after-restore` regenerates), all ok on the full rebuild in a
+  read-only session, and on a second rebuild without the two guard migrations
+  exactly their 4 rows MISSING, naming the right files (also checked by hand:
+  leaving out `20261207` flags only the policy row). SETUP Part A first item
+  now says: paste it, run it, apply every file it names, rerun until all ok.
 
 - 2026-12-21 — `rebuild-ok` The fee invoice can't be forged or silently lost.
   New `20261221_invoices_tenant_insert_guard.sql` (repo only, not applied
